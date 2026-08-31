@@ -1,0 +1,1184 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hệ Thống Quản Lý Phiếu Thu - Mầm Non Thần Đồng Siêu Nhí</title>
+    <!-- Tailwind CSS & FontAwesome -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- SheetJS để đọc file Excel -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <!-- html2pdf để xuất file PDF -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <style>
+        @media print {
+            .no-print { display: none !important; }
+        }
+        .page-break { page-break-after: always; break-after: page; }
+    </style>
+</head>
+<body class="bg-gray-100 font-sans text-gray-800">
+
+    <div class="flex h-screen overflow-hidden">
+        <!-- Sidebar -->
+        <div class="w-64 bg-indigo-900 text-white flex flex-col no-print">
+            <div class="p-5 text-center border-b border-indigo-800">
+                <h1 class="font-bold text-sm">MẦM NON THẦN ĐỒNG SIÊU NHÍ</h1>
+                <p class="text-xs text-indigo-300 mt-1">Hệ Thống Quản Lý Phiếu Thu</p>
+            </div>
+            <nav class="flex-1 p-4 space-y-2">
+                <button onclick="switchTab('nguoiLapTab')" id="btn-nguoiLapTab" class="w-full flex items-center space-x-3 px-4 py-2.5 rounded-lg bg-indigo-800 text-white transition text-sm font-medium"><i class="fa-solid fa-user-tie"></i><span>1. Người Lập Phiếu</span></button>
+                <button onclick="switchTab('nganHangTab')" id="btn-nganHangTab" class="w-full flex items-center space-x-3 px-4 py-2.5 rounded-lg hover:bg-indigo-800 transition text-sm font-medium"><i class="fa-solid fa-building-columns"></i><span>2. Tài Khoản VietQR</span></button>
+                <button onclick="switchTab('taoPhieuTab')" id="btn-taoPhieuTab" class="w-full flex items-center space-x-3 px-4 py-2.5 rounded-lg hover:bg-indigo-800 transition text-sm font-medium"><i class="fa-solid fa-file-invoice-dollar"></i><span>3. Tạo Phiếu Thu (Excel)</span></button>
+                <button onclick="switchTab('baoCaoTab')" id="btn-baoCaoTab" class="w-full flex items-center space-x-3 px-4 py-2.5 rounded-lg hover:bg-indigo-800 transition text-sm font-medium"><i class="fa-solid fa-chart-pie"></i><span>4. Báo Cáo Thu</span></button>
+            </nav>
+        </div>
+
+        <!-- Main Content -->
+        <div class="flex-1 flex flex-col overflow-y-auto">
+            <header class="bg-white shadow px-6 py-4 flex justify-between items-center no-print">
+                <h2 id="pageTitle" class="text-xl font-bold text-indigo-900">Quản Lý Người Lập Phiếu</h2>
+                <div class="text-sm text-gray-600"><span id="currentDateDisplay"></span></div>
+            </header>
+
+            <main class="p-6">
+                <!-- TAB 1: NGƯỜI LẬP PHIẾU -->
+                <div id="nguoiLapTab" class="tab-content space-y-6">
+                    <div class="bg-white p-6 rounded-xl shadow">
+                        <h3 class="text-lg font-semibold mb-4 text-indigo-800">Thêm Người Lập Phiếu Mới</h3>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <input type="text" id="nlName" placeholder="Họ tên người lập" class="border rounded-lg px-4 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                            <input type="text" id="nlRole" placeholder="Chức vụ (Ví dụ: Thủ quỹ, Kế toán)" class="border rounded-lg px-4 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                            <button onclick="addNguoiLap()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2 rounded-lg text-sm transition"><i class="fa-solid fa-plus mr-2"></i>Thêm Người Lập</button>
+                        </div>
+                    </div>
+                    <div class="bg-white p-6 rounded-xl shadow">
+                        <h3 class="text-lg font-semibold mb-4 text-indigo-800">Danh Sách Người Lập Phiếu</h3>
+                        <table class="w-full border-collapse text-sm">
+                            <thead>
+                                <tr class="bg-indigo-50 text-indigo-900 text-left">
+                                    <th class="p-3 border">STT</th>
+                                    <th class="p-3 border">Họ Tên</th>
+                                    <th class="p-3 border">Chức Vụ</th>
+                                    <th class="p-3 border text-center">Thao Tác</th>
+                                </tr>
+                            </thead>
+                            <tbody id="nguoiLapTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- TAB 2: TÀI KHOẢN VIETQR -->
+                <div id="nganHangTab" class="tab-content space-y-6 hidden">
+                    <div class="bg-white p-6 rounded-xl shadow">
+                        <h3 class="text-lg font-semibold mb-4 text-indigo-800">Cấu Hình Tài Khoản Nhận Tiền (VietQR)</h3>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4 text-sm">
+                            <div>
+                                <label class="block font-medium mb-1">Mã BIN Ngân Hàng (BIDV: 970418)</label>
+                                <input type="text" id="bankBin" placeholder="970418" class="w-full border rounded-lg px-4 py-2 focus:ring-2 focus:ring-indigo-500 outline-none">
+                            </div>
+                            <div>
+                                <label class="block font-medium mb-1">Số Tài Khoản</label>
+                                <input type="text" id="bankAccount" placeholder="6320459459" class="w-full border rounded-lg px-4 py-2 focus:ring-2 focus:ring-indigo-500 outline-none">
+                            </div>
+                            <div>
+                                <label class="block font-medium mb-1">Tên Chủ Tài Khoản (Không dấu, Viết hoa)</label>
+                                <input type="text" id="bankOwner" placeholder="TRAN VU LUC" class="w-full border rounded-lg px-4 py-2 focus:ring-2 focus:ring-indigo-500 outline-none">
+                            </div>
+                        </div>
+                        <button onclick="saveNganHang()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-2 rounded-lg text-sm font-medium transition"><i class="fa-solid fa-save mr-2"></i>Lưu Thông Tin Tài Khoản</button>
+                    </div>
+
+                    <div class="bg-white p-6 rounded-xl shadow">
+                        <h3 class="text-lg font-semibold mb-4 text-indigo-800">Thông Tin Tài Khoản Đang Dùng</h3>
+                        <div id="nganHangHienTai" class="p-4 bg-gray-50 rounded-lg border text-sm">
+                            <p class="text-gray-500">Chưa cấu hình tài khoản.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB 3: TẠO PHIẾU THU -->
+                <div id="taoPhieuTab" class="tab-content space-y-6 hidden">
+                    <div class="bg-white p-6 rounded-xl shadow">
+                        <h3 class="text-lg font-semibold mb-4 text-indigo-800">1. Chọn Kỳ Báo Cáo & Cấu Hình Đơn Giá</h3>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4 text-sm">
+                            <div>
+                                <label class="block font-medium mb-1">Tháng</label>
+                                <select id="kyThang" onchange="onKyChange()" class="w-full border rounded-lg px-4 py-2 focus:ring-2 focus:ring-indigo-500 outline-none bg-white">
+                                    <option value="01">Tháng 1</option><option value="02">Tháng 2</option><option value="03">Tháng 3</option>
+                                    <option value="04">Tháng 4</option><option value="05">Tháng 5</option><option value="06">Tháng 6</option>
+                                    <option value="07" selected>Tháng 7</option><option value="08">Tháng 8</option><option value="09">Tháng 9</option>
+                                    <option value="10">Tháng 10</option><option value="11">Tháng 11</option><option value="12">Tháng 12</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block font-medium mb-1">Năm</label>
+                                <input type="number" id="kyNam" value="2026" onchange="onKyChange()" class="w-full border rounded-lg px-4 py-2 focus:ring-2 focus:ring-indigo-500 outline-none">
+                            </div>
+                            <div>
+                                <label class="block font-medium mb-1">Người lập phiếu</label>
+                                <select id="selectNguoiLap" class="w-full border rounded-lg px-4 py-2 focus:ring-2 focus:ring-indigo-500 outline-none bg-white"></select>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 border-t pt-4 text-sm">
+                            <div>
+                                <label class="block font-medium mb-1">Đơn giá học phí mặc định / ngày (VNĐ)</label>
+                                <input type="number" id="defaultDonGiaHP" value="50000" class="w-full border rounded-lg px-4 py-2 focus:ring-2 focus:ring-indigo-500 outline-none">
+                            </div>
+                            <div>
+                                <label class="block font-medium mb-1">Đơn giá tiền ăn mặc định / ngày (VNĐ)</label>
+                                <input type="number" id="defaultDonGiaAn" value="32000" class="w-full border rounded-lg px-4 py-2 focus:ring-2 focus:ring-indigo-500 outline-none">
+                            </div>
+                        </div>
+
+                        <div class="flex items-center justify-between border-t pt-4 mt-4">
+                            <div>
+                                <h4 class="font-medium text-gray-700 text-sm">Tải File Mẫu Excel Chuẩn</h4>
+                                <p class="text-xs text-gray-500">Tải form mẫu chuẩn gồm đầy đủ các cột thông tin học sinh và bảng điểm danh từ ngày 1 đến 31.</p>
+                            </div>
+                            <button onclick="downloadExcelTemplate()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg text-sm transition"><i class="fa-solid fa-download mr-2"></i>Tải Form Mẫu Excel</button>
+                        </div>
+
+                        <div class="flex items-center justify-between border-t pt-4 mt-4">
+                            <div>
+                                <h4 class="font-medium text-gray-700 text-sm">Import Dữ Liệu Học Sinh Từ Excel</h4>
+                                <p class="text-xs text-gray-500">Hệ thống tự động đồng bộ học phí, tiền ăn (32,000đ/ngày chấm cơm), giảm học phí và tổng thu.</p>
+                            </div>
+                            <input type="file" id="excelFile" accept=".xlsx, .xls" onchange="handleExcelImport(event)" class="block text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 cursor-pointer">
+                        </div>
+                    </div>
+
+                    <!-- Hiển thị danh sách phiếu đã tạo theo kỳ -->
+                    <div class="bg-white p-6 rounded-xl shadow">
+                        <div class="flex flex-wrap justify-between items-center mb-4 gap-3">
+                            <h3 id="taoPhieuTitle" class="text-lg font-semibold text-indigo-800">Danh Sách Phiếu Thu Đã Tạo</h3>
+                            
+                            <div class="flex flex-wrap items-center gap-2 no-print">
+                                <div class="relative">
+                                    <span class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-gray-400">
+                                        <i class="fa-solid fa-search"></i>
+                                    </span>
+                                    <input type="text" id="searchInput" oninput="refreshPhieuView()" placeholder="Tìm theo tên hoặc mã..." class="border rounded-lg pl-9 pr-3 py-1.5 text-sm focus:ring-2 focus:ring-indigo-500 outline-none w-64">
+                                </div>
+
+                                <label class="text-sm font-medium text-gray-600">Chọn lớp:</label>
+                                <select id="filterClassSelect" onchange="refreshPhieuView()" class="border rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-indigo-500 outline-none bg-white">
+                                    <option value="ALL">-- Tất cả các lớp --</option>
+                                </select>
+                            </div>
+
+                            <div class="flex flex-wrap gap-2 no-print">
+                                <button onclick="openEditAllModal()" class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-2 rounded-lg text-sm transition"><i class="fa-solid fa-table-list mr-1"></i>Bảng Sửa Nhanh</button>
+                                <button onclick="deleteCurrentKy()" class="bg-red-500 hover:bg-red-600 text-white px-3 py-2 rounded-lg text-sm transition"><i class="fa-solid fa-trash-can mr-1"></i>Xóa Kỳ Này</button>
+                                <button onclick="exportAllPDF()" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg text-sm transition"><i class="fa-solid fa-file-pdf mr-1"></i>Tải PDF Đang Xem</button>
+                            </div>
+                        </div>
+
+                        <div id="quickClassButtons" class="flex flex-wrap gap-2 mb-6 p-3 bg-indigo-50 rounded-lg border border-indigo-100 no-print"></div>
+
+                        <div id="phieuThuContainer" class="space-y-8">
+                            <p class="text-gray-500 text-center py-6 text-sm">Chưa có dữ liệu phiếu thu cho kỳ này. Vui lòng import file Excel.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB 4: BÁO CÁO THU -->
+                <div id="baoCaoTab" class="tab-content space-y-6 hidden">
+                    <div class="bg-white p-6 rounded-xl shadow">
+                        <h3 class="text-lg font-semibold mb-4 text-indigo-800">Danh Sách Các Kỳ Thu (Nhấn để xem chi tiết)</h3>
+                        <div id="danhSachKyContainer" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+                    </div>
+
+                    <div id="chiTietBaoCaoSec" class="space-y-6 hidden">
+                        <div class="bg-white p-6 rounded-xl shadow flex justify-between items-center">
+                            <div>
+                                <h3 id="bcKyTitle" class="text-xl font-bold text-indigo-900">Chi Tiết Kỳ Thu</h3>
+                                <p class="text-xs text-gray-500 mt-1">Quản lý trạng thái thu học phí và báo nợ</p>
+                            </div>
+                            <button onclick="dongChiTietBaoCao()" class="bg-gray-500 hover:bg-gray-600 text-white px-4 py-2 rounded-lg text-sm transition"><i class="fa-solid fa-arrow-left mr-2"></i>Quay lại danh sách kỳ</button>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <div class="bg-white p-5 rounded-xl shadow border-l-4 border-indigo-600">
+                                <p class="text-sm text-gray-500">Tổng Cần Thu</p>
+                                <h4 id="bcTongCanThu" class="text-2xl font-bold text-indigo-900 mt-1">0 đ</h4>
+                            </div>
+                            <div class="bg-white p-5 rounded-xl shadow border-l-4 border-emerald-600">
+                                <p class="text-sm text-gray-500">Đã Đóng</p>
+                                <h4 id="bcDaDong" class="text-2xl font-bold text-emerald-600 mt-1">0 đ</h4>
+                            </div>
+                            <div class="bg-white p-5 rounded-xl shadow border-l-4 border-red-600">
+                                <p class="text-sm text-gray-500">Còn Lại (Báo Nợ)</p>
+                                <h4 id="bcConLai" class="text-2xl font-bold text-red-600 mt-1">0 đ</h4>
+                            </div>
+                        </div>
+
+                        <div class="bg-white p-6 rounded-xl shadow">
+                            <div class="flex flex-wrap justify-between items-center mb-4 gap-3">
+                                <h3 class="text-lg font-semibold text-indigo-800">Chi Tiết Công Nợ Học Sinh</h3>
+                                <div class="flex items-center gap-2">
+                                    <select id="filterTrangThaiSelect" onchange="renderBaoCaoTable(activeBaoCaoKy)" class="border rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-indigo-500 outline-none bg-white">
+                                        <option value="ALL">-- Tất cả trạng thái --</option>
+                                        <option value="CHUA_NOP">🔴 Chưa nộp tiền (0đ)</option>
+                                        <option value="NOP_MOT_PHAN">🟡 Nộp một phần</option>
+                                        <option value="DA_NOP_DU">🟢 Đã nộp đủ</option>
+                                    </select>
+                                    <div class="relative">
+                                        <span class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-gray-400">
+                                            <i class="fa-solid fa-search"></i>
+                                        </span>
+                                        <input type="text" id="searchBaoCaoInput" oninput="renderBaoCaoTable(activeBaoCaoKy)" placeholder="Tìm theo tên hoặc mã..." class="border rounded-lg pl-9 pr-3 py-1.5 text-sm focus:ring-2 focus:ring-indigo-500 outline-none w-64">
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="overflow-x-auto">
+                                <table class="w-full border-collapse text-sm">
+                                    <thead>
+                                        <tr class="bg-indigo-50 text-indigo-900 text-left">
+                                            <th class="p-3 border">STT</th>
+                                            <th class="p-3 border">Họ Tên Trẻ</th>
+                                            <th class="p-3 border">Lớp / Hình Thức</th>
+                                            <th class="p-3 border text-right">Tổng Cần Thu</th>
+                                            <th class="p-3 border text-right">Đã Đóng</th>
+                                            <th class="p-3 border text-right">Còn Lại</th>
+                                            <th class="p-3 border text-center">Trạng Thái</th>
+                                            <th class="p-3 border text-center">Nhập Đã Đóng</th>
+                                            <th class="p-3 border text-center">Thao Tác</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="baoCaoTableBody"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <!-- MODAL SỬA THÔNG TIN CHI TIẾT HỌC SINH -->
+    <div id="editModal" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center hidden no-print">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-5xl max-h-[90vh] flex flex-col overflow-hidden">
+            <div class="bg-indigo-900 text-white px-6 py-4 flex justify-between items-center">
+                <h3 class="font-bold text-lg">Bảng Chỉnh Sửa Nhanh Học Phí & Tiền Ăn (32,000đ/ngày)</h3>
+                <button onclick="closeEditModal()" class="text-white hover:text-gray-300 text-xl font-bold">&times;</button>
+            </div>
+            <div class="p-6 overflow-y-auto flex-1">
+                <div class="mb-4">
+                    <input type="text" id="searchEditModalInput" oninput="renderEditModalTable()" placeholder="Tìm học sinh để sửa nhanh..." class="w-full border rounded-lg px-4 py-2 text-sm outline-none focus:ring-2 focus:ring-indigo-500">
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full border-collapse text-xs">
+                        <thead>
+                            <tr class="bg-indigo-50 text-indigo-900 text-center">
+                                <th class="p-2 border">Mã HS</th>
+                                <th class="p-2 border text-left">Họ Tên</th>
+                                <th class="p-2 border">Lớp</th>
+                                <th class="p-2 border">Học Phí Gốc</th>
+                                <th class="p-2 border">Giảm HP</th>
+                                <th class="p-2 border bg-indigo-100">Thu Học Phí</th>
+                                <th class="p-2 border">Số Ngày Ăn</th>
+                                <th class="p-2 border bg-emerald-100">Tiền Ăn (32k)</th>
+                                <th class="p-2 border">Tổng Thu</th>
+                                <th class="p-2 border">Lưu</th>
+                            </tr>
+                        </thead>
+                        <tbody id="editModalTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="bg-gray-50 px-6 py-3 flex justify-end">
+                <button onclick="closeEditModal()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2 rounded-lg text-sm font-medium">Hoàn Thành & Đóng</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Script Xử Lý Logic Đầy Đủ -->
+    <script>
+        let nguoiLapList = JSON.parse(localStorage.getItem('nguoiLapList')) || [];
+        let nganHangInfo = JSON.parse(localStorage.getItem('nganHangInfo')) || { bin: "970418", account: "6320459459", owner: "TRAN VU LUC" };
+        let phieuThuData = JSON.parse(localStorage.getItem('phieuThuData')) || {}; 
+        let activeBaoCaoKy = null;
+
+        const fullDateString = new Date().toLocaleDateString('vi-VN', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+        document.getElementById('currentDateDisplay').innerText = fullDateString;
+
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            document.getElementById(tabId).classList.remove('hidden');
+            
+            document.querySelectorAll('nav button').forEach(el => el.classList.remove('bg-indigo-800'));
+            document.getElementById('btn-' + tabId).classList.add('bg-indigo-800');
+
+            const titles = {
+                'nguoiLapTab': 'Quản Lý Người Lập Phiếu',
+                'nganHangTab': 'Cấu Hình Tài Khoản VietQR',
+                'taoPhieuTab': 'Tạo Phiếu Thu Từ Excel',
+                'baoCaoTab': 'Báo Cáo Thu Học Phí'
+            };
+            document.getElementById('pageTitle').innerText = titles[tabId];
+            if (tabId === 'taoPhieuTab') refreshPhieuView();
+            if (tabId === 'baoCaoTab') renderDanhSachKyBaoCao();
+            if (tabId === 'nganHangTab') renderNganHangTab();
+        }
+
+        // --- 1. NGƯỜI LẬP PHIẾU ---
+        function addNguoiLap() {
+            const name = document.getElementById('nlName').value.trim();
+            const role = document.getElementById('nlRole').value.trim();
+            if(!name || !role) return alert('Vui lòng nhập đầy đủ thông tin!');
+            nguoiLapList.push({ name, role });
+            localStorage.setItem('nguoiLapList', JSON.stringify(nguoiLapList));
+            document.getElementById('nlName').value = '';
+            document.getElementById('nlRole').value = '';
+            renderNguoiLap();
+            updateSelects();
+        }
+        function deleteNguoiLap(index) {
+            nguoiLapList.splice(index, 1);
+            localStorage.setItem('nguoiLapList', JSON.stringify(nguoiLapList));
+            renderNguoiLap();
+            updateSelects();
+        }
+        function renderNguoiLap() {
+            const tbody = document.getElementById('nguoiLapTableBody');
+            tbody.innerHTML = nguoiLapList.length ? '' : '<tr><td colspan="4" class="text-center p-4 text-gray-500">Chưa có người lập phiếu nào.</td></tr>';
+            nguoiLapList.forEach((item, index) => {
+                tbody.innerHTML += `<tr>
+                    <td class="p-3 border">${index + 1}</td>
+                    <td class="p-3 border">${item.name}</td>
+                    <td class="p-3 border">${item.role}</td>
+                    <td class="p-3 border text-center"><button onclick="deleteNguoiLap(${index})" class="text-red-600 hover:text-red-800"><i class="fa-solid fa-trash"></i></button></td>
+                </tr>`;
+            });
+        }
+
+        // --- 2. TÀI KHOẢN VIETQR ---
+        function saveNganHang() {
+            const bin = document.getElementById('bankBin').value.trim();
+            const account = document.getElementById('bankAccount').value.trim();
+            const owner = document.getElementById('bankOwner').value.trim().toUpperCase();
+
+            if(!bin || !account || !owner) return alert('Vui lòng nhập đầy đủ Mã BIN, Số tài khoản và Tên chủ tài khoản!');
+
+            nganHangInfo = { bin, account, owner };
+            localStorage.setItem('nganHangInfo', JSON.stringify(nganHangInfo));
+            renderNganHangTab();
+            alert('Đã lưu thông tin tài khoản thành công!');
+        }
+
+        function renderNganHangTab() {
+            document.getElementById('bankBin').value = nganHangInfo.bin || '';
+            document.getElementById('bankAccount').value = nganHangInfo.account || '';
+            document.getElementById('bankOwner').value = nganHangInfo.owner || '';
+
+            const container = document.getElementById('nganHangHienTai');
+            container.innerHTML = `
+                <div>
+                    <p class="text-sm">Mã BIN Ngân hàng: <strong>${nganHangInfo.bin || 'Chưa cập nhật'}</strong></p>
+                    <p class="text-sm">Số tài khoản: <strong>${nganHangInfo.account || 'Chưa cập nhật'}</strong></p>
+                    <p class="text-sm">Chủ tài khoản: <strong>${nganHangInfo.owner || 'Chưa cập nhật'}</strong></p>
+                </div>
+            `;
+        }
+
+        function updateSelects() {
+            const nlSelect = document.getElementById('selectNguoiLap');
+            nlSelect.innerHTML = nguoiLapList.map(item => `<option value="${item.name} - ${item.role}">${item.name} (${item.role})</option>`).join('');
+        }
+
+        // --- 3. TẠO PHIẾU THU & IMPORT EXCEL ---
+        function getCurrentKyKey() {
+            const thang = document.getElementById('kyThang').value;
+            const nam = document.getElementById('kyNam').value;
+            return `Tháng ${thang}/${nam}`;
+        }
+
+        function onKyChange() {
+            refreshPhieuView();
+        }
+
+        function downloadExcelTemplate() {
+            const ws_data = [
+                ["STT", "MÃ HỌC SINH", "HỌ VÀ TÊN", "NGÀY SINH", "HÌNH THỨC GỬI LẺ / TÊN LỚP", "MÃ GIẢM HỌC PHÍ", "PHỤ HUYNH", "ĐIỆN THOẠI", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "31", "GHI CHÚ"],
+                [1, "HS001", "Nguyễn Văn A", "15/05/2020", "Tiger", "MG01", "Nguyễn Văn B", "0912345678", 1, 1, 1, 1, 1, 0, 0, 1, 1, 1, 1, 1, 0, 0, 1, 1, 1, 1, 1, 0, 0, 1, 1, 1, 1, 1, 0, 0, 1, 1, 1, "Đóng đúng hạn"]
+            ];
+            const ws = XLSX.utils.aoa_to_sheet(ws_data);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "FormMau");
+            XLSX.writeFile(wb, "Form_Thu_Hoc_Phi_Day_Du.xlsx");
+        }
+
+        function handleExcelImport(event) {
+            const file = event.target.files[0];
+            if(!file) return;
+            
+            const defaultDonGiaHP = Number(document.getElementById('defaultDonGiaHP').value) || 50000;
+            const defaultDonGiaAn = 32000; // Cố định tiền ăn 32,000đ/ngày
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const data = new Uint8Array(e.target.result);
+                const workbook = XLSX.read(data, {type: 'array'});
+                const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+                const rows = XLSX.utils.sheet_to_json(firstSheet, {header: 1});
+
+                const kyKey = getCurrentKyKey();
+                const thang = document.getElementById('kyThang').value;
+                const nam = document.getElementById('kyNam').value;
+
+                let studentList = phieuThuData[kyKey] || [];
+                let startIdx = studentList.length + 1;
+
+                let headerRowIndex = 0;
+                for(let i = 0; i < Math.min(rows.length, 5); i++) {
+                    let r = rows[i];
+                    if(r && r.some(cell => String(cell).toLowerCase().includes('tên') || String(cell).toLowerCase().includes('học sinh') || String(cell) == '1')) {
+                        headerRowIndex = i;
+                        break;
+                    }
+                }
+
+                const headers = rows[headerRowIndex] || [];
+                let colMaHS = -1, colName = -1, colDOB = -1, colClass = -1, colDiscount = -1, colPhuHuynh = -1, colPhone = -1, colNote = -1;
+                let dayCols = []; 
+
+                headers.forEach((h, idx) => {
+                    let text = String(h).toLowerCase().trim();
+                    if(text.includes('mã học sinh') || text.includes('ma hs')) colMaHS = idx;
+                    else if(text.includes('họ và tên') || text.includes('tên học sinh') || text.includes('tên')) colName = idx;
+                    else if(text.includes('ngày sinh')) colDOB = idx;
+                    else if(text.includes('lớp') || text.includes('hình thức')) colClass = idx;
+                    else if(text.includes('giảm') || text.includes('mã giảm')) colDiscount = idx;
+                    else if(text.includes('phụ huynh')) colPhuHuynh = idx;
+                    else if(text.includes('điện thoại') || text.includes('sđt') || text.includes('phone')) colPhone = idx;
+                    else if(text.includes('ghi chú')) colNote = idx;
+                    else {
+                        let num = parseInt(text);
+                        if(!isNaN(num) && num >= 1 && num <= 31) {
+                            dayCols.push(idx);
+                        }
+                    }
+                });
+
+                if(colName === -1) colName = 2; 
+                if(colMaHS === -1) colMaHS = 1;
+                if(colDOB === -1) colDOB = 3;
+                if(colClass === -1) colClass = 4;
+                if(colDiscount === -1) colDiscount = 5;
+                if(colPhuHuynh === -1) colPhuHuynh = 6;
+                if(colPhone === -1) colPhone = 7;
+
+                if(dayCols.length === 0) {
+                    for(let c = 8; c < (headers.length - 1); c++) {
+                        dayCols.push(c);
+                    }
+                }
+
+                for(let i = headerRowIndex + 1; i < rows.length; i++) {
+                    const r = rows[i];
+                    if(!r) continue;
+
+                    // SỬA: Quét toàn bộ dòng để tìm cột có dữ liệu họ tên (tránh trường hợp lệch cột do file excel tuỳ biến)
+                    let tenHS = '';
+                    if (colName !== -1 && r[colName] !== undefined && String(r[colName]).trim() !== '') {
+                        tenHS = String(r[colName]).trim();
+                    } else {
+                        // Tự động tìm cột nào là chữ và không phải mã/sđt/ngày tháng
+                        for (let c = 0; c < r.length; c++) {
+                            let valStr = String(r[c] || '').trim();
+                            if (valStr && c !== colMaHS && c !== colPhone && !valStr.includes('/') && isNaN(valStr)) {
+                                tenHS = valStr;
+                                break;
+                            }
+                        }
+                    }
+                    if(!tenHS) continue; // Nếu không tìm thấy tên thì bỏ qua dòng trống
+
+                    let maHS = colMaHS !== -1 && r[colMaHS] ? String(r[colMaHS]).trim() : `HS${startIdx}`;
+                    let ngaySinh = colDOB !== -1 && r[colDOB] ? String(r[colDOB]) : '';
+                    let lop = colClass !== -1 && r[colClass] ? String(r[colClass]) : 'Chưa phân lớp';
+                    let maGiam = colDiscount !== -1 && r[colDiscount] ? String(r[colDiscount]) : '';
+                    let phuHuynh = colPhuHuynh !== -1 && r[colPhuHuynh] ? String(r[colPhuHuynh]) : '';
+                    let dienThoai = colPhone !== -1 && r[colPhone] ? String(r[colPhone]) : '';
+                    let ghiChu = colNote !== -1 && r[colNote] ? String(r[colNote]) : '';
+
+                    let danhSachDiemDanh = [];
+                    let soNgayChamCom = 0;
+                    
+                    dayCols.forEach(cIdx => {
+                        let val = r[cIdx] !== undefined ? r[cIdx] : 0;
+                        danhSachDiemDanh.push(val);
+                        let numVal = Number(val);
+                        if(!isNaN(numVal) && numVal > 0) {
+                            soNgayChamCom += numVal; 
+                        }
+                    });
+
+                    let soNgayTinhPhi = soNgayChamCom > 0 ? soNgayChamCom : 22;
+                    let tienHP = soNgayTinhPhi * defaultDonGiaHP;
+                    let tienAn = soNgayChamCom * defaultDonGiaAn; // Tính theo đơn giá 32,000đ
+                    let giamHocPhi = 0;
+                    
+                    if(maGiam.toUpperCase().includes('MG01') || maGiam.toUpperCase().includes('100K')) giamHocPhi = 100000;
+                    else if(maGiam.toUpperCase().includes('MG02')) giamHocPhi = 200000;
+
+                    let thuHocPhi = tienHP - giamHocPhi;
+                    let thuTienAn = tienAn;
+                    let tongThu = thuHocPhi + thuTienAn;
+
+                    studentList.push({
+                        maHoaDon: `HD${thang}${nam}${String(startIdx++).padStart(3, '0')}`,
+                        maHS: maHS,
+                        ten: tenHS,
+                        ngaySinh: ngaySinh,
+                        lop: lop,
+                        maGiam: maGiam,
+                        phuHuynh: phuHuynh,
+                        dienThoai: dienThoai,
+                        danhSachDiemDanh: danhSachDiemDanh,
+                        soNgayChamCom: soNgayChamCom,
+                        soNgayTinhPhi: soNgayTinhPhi,
+                        tienHP: tienHP,
+                        tienAn: tienAn,
+                        giamHocPhi: giamHocPhi,
+                        thuHocPhi: thuHocPhi,
+                        thuTienAn: thuTienAn,
+                        tongThu: tongThu,
+                        ghiChu: ghiChu,
+                        daDong: 0 
+                    });
+                }
+
+                phieuThuData[kyKey] = studentList;
+                localStorage.setItem('phieuThuData', JSON.stringify(phieuThuData));
+                refreshPhieuView();
+                alert(`Import thành công cho kỳ ${kyKey}! Tiền ăn được tính theo đơn giá 32,000đ/ngày cho ${studentList.length} học sinh.`);
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        function refreshPhieuView() {
+            const kyKey = getCurrentKyKey();
+            document.getElementById('taoPhieuTitle').innerText = `Danh Sách Phiếu Thu - ${kyKey}`;
+            
+            const list = phieuThuData[kyKey] || [];
+            const classes = [...new Set(list.map(s => s.lop))];
+            
+            const filterSelect = document.getElementById('filterClassSelect');
+            const currentSelected = filterSelect.value;
+            filterSelect.innerHTML = `<option value="ALL">-- Tất cả các lớp (${list.length}) --</option>` + 
+                classes.map(cls => `<option value="${cls}">Lớp / Hình thức: ${cls}</option>`).join('');
+            
+            if(classes.includes(currentSelected)) {
+                filterSelect.value = currentSelected;
+            } else {
+                filterSelect.value = 'ALL';
+            }
+
+            const quickBtnContainer = document.getElementById('quickClassButtons');
+            if(classes.length === 0) {
+                quickBtnContainer.innerHTML = '<span class="text-xs text-gray-500">Chưa có dữ liệu lớp học nào.</span>';
+            } else {
+                let btnHtml = `<span class="text-xs font-semibold text-indigo-900 self-center mr-2">Xem/Tải nhanh theo lớp:</span>`;
+                btnHtml += `<button onclick="selectClassFilter('ALL')" class="px-3 py-1 bg-white border border-indigo-300 text-indigo-700 rounded text-xs font-medium hover:bg-indigo-600 hover:text-white transition shadow-sm">Tất cả</button>`;
+                classes.forEach(cls => {
+                    btnHtml += `<button onclick="selectClassFilter('${cls}')" class="px-3 py-1 bg-white border border-indigo-300 text-indigo-700 rounded text-xs font-medium hover:bg-indigo-600 hover:text-white transition shadow-sm">${cls}</button>`;
+                });
+                quickBtnContainer.innerHTML = btnHtml;
+            }
+
+            renderPhieuThu(kyKey);
+        }
+
+        function selectClassFilter(className) {
+            document.getElementById('filterClassSelect').value = className;
+            refreshPhieuView();
+        }
+
+        function deleteCurrentKy() {
+            const kyKey = getCurrentKyKey();
+            if(!phieuThuData[kyKey] || phieuThuData[kyKey].length === 0) return alert('Không có dữ liệu kỳ này để xóa!');
+            if(confirm(`Bạn có chắc chắn muốn XÓA TOÀN BỘ dữ liệu của kỳ "${kyKey}" không?`)) {
+                delete phieuThuData[kyKey];
+                localStorage.setItem('phieuThuData', JSON.stringify(phieuThuData));
+                refreshPhieuView();
+            }
+        }
+
+        function deleteStudent(kyKey, index) {
+            if(confirm(`Bạn có muốn xóa học sinh này khỏi kỳ này không?`)) {
+                phieuThuData[kyKey].splice(index, 1);
+                localStorage.setItem('phieuThuData', JSON.stringify(phieuThuData));
+                refreshPhieuView();
+            }
+        }
+
+        // --- TÍNH NĂNG CHỈNH SỬA NHANH TOÀN BỘ DANH SÁCH THEO YÊU CẦU ---
+        function openEditAllModal() {
+            const kyKey = getCurrentKyKey();
+            if(!phieuThuData[kyKey] || phieuThuData[kyKey].length === 0) return alert('Chưa có dữ liệu học sinh trong kỳ này!');
+            document.getElementById('editModal').classList.remove('hidden');
+            document.getElementById('searchEditModalInput').value = '';
+            renderEditModalTable();
+        }
+
+        function closeEditModal() {
+            document.getElementById('editModal').classList.add('hidden');
+            refreshPhieuView();
+        }
+
+        function renderEditModalTable() {
+            const kyKey = getCurrentKyKey();
+            const list = phieuThuData[kyKey] || [];
+            const keyword = document.getElementById('searchEditModalInput').value.toLowerCase().trim();
+            const tbody = document.getElementById('editModalTableBody');
+            
+            const filtered = list.filter(st => !keyword || st.ten.toLowerCase().includes(keyword) || st.maHS.toLowerCase().includes(keyword));
+            
+            tbody.innerHTML = filtered.length ? '' : `<tr><td colspan="10" class="text-center p-4 text-gray-500">Không tìm thấy học sinh.</td></tr>`;
+            
+            filtered.forEach((st) => {
+                const realIndex = list.findIndex(item => item.maHoaDon === st.maHoaDon);
+                tbody.innerHTML += `
+                    <tr class="border-b">
+                        <td class="p-2 border text-center"><input type="text" id="edit-maHS-${realIndex}" value="${st.maHS}" class="w-16 border rounded px-1 py-0.5 text-center bg-gray-50" readonly></td>
+                        <td class="p-2 border font-medium"><input type="text" id="edit-ten-${realIndex}" value="${st.ten}" class="w-32 border rounded px-1 py-0.5 bg-gray-50" readonly></td>
+                        <td class="p-2 border text-center"><input type="text" id="edit-lop-${realIndex}" value="${st.lop}" class="w-20 border rounded px-1 py-0.5 text-center bg-gray-50" readonly></td>
+                        <td class="p-2 border text-right"><input type="number" id="edit-tienHP-${realIndex}" value="${st.tienHP}" oninput="calcEditRow(${realIndex})" class="w-24 border rounded px-1 py-0.5 text-right"></td>
+                        <td class="p-2 border text-right"><input type="number" id="edit-giamHocPhi-${realIndex}" value="${st.giamHocPhi}" oninput="calcEditRow(${realIndex})" class="w-20 border rounded px-1 py-0.5 text-right text-red-600"></td>
+                        <td class="p-2 border text-right bg-indigo-50 font-bold"><input type="text" id="edit-thuHocPhi-${realIndex}" value="${st.thuHocPhi.toLocaleString()}" class="w-24 border rounded px-1 py-0.5 text-right bg-indigo-50 font-bold text-indigo-900" readonly></td>
+                        <td class="p-2 border text-center"><input type="number" id="edit-soNgayChamCom-${realIndex}" value="${st.soNgayChamCom}" oninput="calcEditRow(${realIndex})" class="w-16 border rounded px-1 py-0.5 text-center font-semibold"></td>
+                        <td class="p-2 border text-right bg-emerald-50 font-bold"><input type="text" id="edit-thuTienAn-${realIndex}" value="${st.thuTienAn.toLocaleString()}" class="w-24 border rounded px-1 py-0.5 text-right bg-emerald-50 font-bold text-emerald-700" readonly></td>
+                        <td class="p-2 border text-right font-bold"><input type="text" id="edit-tongThu-${realIndex}" value="${st.tongThu.toLocaleString()}" class="w-28 border rounded px-1 py-0.5 text-right font-bold text-red-600 bg-gray-50" readonly></td>
+                        <td class="p-2 border text-center">
+                            <button onclick="saveStudentEdit(${realIndex})" class="bg-emerald-600 text-white px-2.5 py-1 rounded text-xs hover:bg-emerald-700 shadow"><i class="fa-solid fa-save"></i></button>
+                        </td>
+                    </tr>
+                `;
+            });
+        }
+
+        function calcEditRow(index) {
+            const tienHP = Number(document.getElementById(`edit-tienHP-${index}`).value) || 0;
+            const giamHocPhi = Number(document.getElementById(`edit-giamHocPhi-${index}`).value) || 0;
+            const soNgayChamCom = Number(document.getElementById(`edit-soNgayChamCom-${index}`).value) || 0;
+
+            const thuHocPhi = tienHP - giamHocPhi;
+            const thuTienAn = soNgayChamCom * 32000; // Tiền ăn = số ngày chấm cơm nhân 32,000đ
+            const tongThu = thuHocPhi + thuTienAn;
+
+            document.getElementById(`edit-thuHocPhi-${index}`).value = thuHocPhi.toLocaleString();
+            document.getElementById(`edit-thuTienAn-${index}`).value = thuTienAn.toLocaleString();
+            document.getElementById(`edit-tongThu-${index}`).value = tongThu.toLocaleString();
+        }
+
+        function saveStudentEdit(index) {
+            const kyKey = getCurrentKyKey();
+            const st = phieuThuData[kyKey][index];
+
+            st.tienHP = Number(document.getElementById(`edit-tienHP-${index}`).value) || 0;
+            st.giamHocPhi = Number(document.getElementById(`edit-giamHocPhi-${index}`).value) || 0;
+            st.thuHocPhi = st.tienHP - st.giamHocPhi;
+            
+            st.soNgayChamCom = Number(document.getElementById(`edit-soNgayChamCom-${index}`).value) || 0;
+            st.tienAn = st.soNgayChamCom * 32000;
+            st.thuTienAn = st.tienAn;
+            st.tongThu = st.thuHocPhi + st.thuTienAn;
+
+            localStorage.setItem('phieuThuData', JSON.stringify(phieuThuData));
+            alert(`Đã lưu thành công cho học sinh: ${st.ten}`);
+            renderEditModalTable();
+        }
+
+        async function getBase64ImageFromUrl(imageUrl) {
+            try {
+                const response = await fetch(imageUrl, { mode: 'cors' });
+                const blob = await response.blob();
+                return new Promise((resolve) => {
+                    const reader = new FileReader();
+                    reader.onloadend = () => resolve(reader.result);
+                    reader.readAsDataURL(blob);
+                });
+            } catch (e) {
+                return imageUrl;
+            }
+        }
+
+        async function renderPhieuThu(kyKey) {
+            const container = document.getElementById('phieuThuContainer');
+            const selectedClass = document.getElementById('filterClassSelect').value;
+            const keyword = document.getElementById('searchInput') ? document.getElementById('searchInput').value.toLowerCase().trim() : '';
+            const list = phieuThuData[kyKey] || [];
+            
+            const filteredList = list.filter(st => {
+                const matchClass = (selectedClass === 'ALL' || st.lop === selectedClass);
+                const matchKeyword = !keyword || st.ten.toLowerCase().includes(keyword) || st.maHoaDon.toLowerCase().includes(keyword) || st.maHS.toLowerCase().includes(keyword);
+                return matchClass && matchKeyword;
+            });
+
+            if(filteredList.length === 0) {
+                container.innerHTML = '<p class="text-gray-500 text-center py-6 text-sm">Không tìm thấy học sinh hoặc mã phiếu thu phù hợp.</p>';
+                return;
+            }
+
+            const nguoiLap = document.getElementById('selectNguoiLap').value || 'Chưa phân công';
+            const bin = nganHangInfo.bin || '970418';
+            const account = nganHangInfo.account || '6320459459';
+            const owner = nganHangInfo.owner || 'TRAN VU LUC';
+
+            container.innerHTML = '<p class="text-indigo-600 text-center py-4 font-semibold text-sm"><i class="fa-solid fa-spinner fa-spin mr-2"></i>Đang tải dữ liệu mã QR cho học sinh...</p>';
+
+            // Tách lấy tháng và năm từ kyKey (Ví dụ: "Tháng 07/2026")
+            const parts = kyKey.replace('Tháng ', '').split('/');
+            const monthNum = parseInt(parts[0]) - 1; // Tháng trong JS tính từ 0-11
+            const yearNum = parseInt(parts[1]);
+
+            let html = '';
+            for (let idx = 0; idx < filteredList.length; idx++) {
+                const st = filteredList[idx];
+                const originalIndex = list.findIndex(item => item.maHoaDon === st.maHoaDon);
+                
+                const qrContent = `${st.ten} ${st.maHoaDon}`;
+                const qrUrl = `https://img.vietqr.io/image/${bin}-${account}-compact2.png?amount=${st.tongThu}&addInfo=${encodeURIComponent(qrContent)}&accountName=${encodeURIComponent(owner)}`;
+                
+                const qrBase64 = await getBase64ImageFromUrl(qrUrl);
+                await new Promise(r => setTimeout(r, 30));
+
+                let diemDanhHtml = '<div class="grid grid-cols-11 gap-1 text-center text-xs bg-white p-2 border rounded">';
+                if(st.danhSachDiemDanh && st.danhSachDiemDanh.length > 0) {
+                    st.danhSachDiemDanh.forEach((val, dIdx) => {
+                        let ngayTrongThang = dIdx + 1;
+                        let dateObj = new Date(yearNum, monthNum, ngayTrongThang);
+                        let dayNames = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+                        let thuStr = dayNames[dateObj.getDay()];
+
+                        diemDanhHtml += `<div class="border p-1 ${val > 0 ? 'bg-indigo-50 font-bold text-indigo-900' : 'text-gray-300'}"><span class="block text-[10px] text-indigo-700 font-semibold">${thuStr}</span><span class="block text-[10px] text-gray-500">${ngayTrongThang}</span>${val}</div>`;
+                    });
+                } else {
+                    diemDanhHtml += '<div class="col-span-11 text-gray-400">Không có dữ liệu điểm danh chi tiết</div>';
+                }
+                diemDanhHtml += '</div>';
+
+                html += `
+                <div id="phieu-${originalIndex}" class="bg-white border-2 border-dashed border-indigo-200 p-6 rounded-xl shadow-sm page-break relative text-xs md:text-sm">
+                    <div class="flex justify-between items-start border-b pb-3 mb-3">
+                        <div>
+                            <h3 class="font-bold text-indigo-900 text-sm">CÔNG TY TNHH TNL M'DRAK</h3>
+                            <h4 class="font-bold text-red-600 text-base">MẦM NON THẦN ĐỒNG SIÊU NHÍ</h4>
+                        </div>
+                        <div class="text-right">
+                            <p class="font-semibold text-gray-600">Mã hóa đơn: <span class="text-indigo-600">${st.maHoaDon}</span></p>
+                            <p class="text-gray-500 text-xs">Ngày lập: <strong class="text-indigo-900">${fullDateString}</strong></p>
+                            <p class="text-gray-500 text-xs">Kỳ báo cáo: ${kyKey}</p>
+                        </div>
+                    </div>
+
+                    <h2 class="text-center font-bold text-lg text-indigo-900 my-2 uppercase">PHIẾU THU HỌC PHÍ & ĂN UỐNG</h2>
+                    
+                    <div class="grid grid-cols-2 gap-2 mb-3 bg-gray-50 p-3 rounded-lg text-xs md:text-sm">
+                        <div><p><strong>Mã học sinh:</strong> <span class="text-indigo-700 font-bold">${st.maHS}</span></p></div>
+                        <div><p><strong>Họ và tên trẻ:</strong> <span class="font-bold text-gray-900">${st.ten}</span></p></div>
+                        <div><p><strong>Ngày sinh:</strong> ${st.ngaySinh}</p></div>
+                        <div><p><strong>Lớp / Hình thức gửi lẻ:</strong> <span class="font-semibold text-indigo-800">${st.lop}</span></p></div>
+                        <div><p><strong>Phụ huynh:</strong> ${st.phuHuynh || 'Chưa cập nhật'}</p></div>
+                        <div><p><strong>Điện thoại:</strong> ${st.dienThoai || 'Chưa cập nhật'}</p></div>
+                    </div>
+
+                    <div class="mb-3">
+                        <p class="font-semibold text-indigo-900 mb-1 text-xs">Danh sách điểm danh theo ngày (Thứ & Ngày):</p>
+                        ${diemDanhHtml}
+                    </div>
+
+                    <table class="w-full border-collapse mb-3 text-xs md:text-sm">
+                        <thead>
+                            <tr class="bg-indigo-900 text-white">
+                                <th class="p-2 border text-left">Nội dung thu</th>
+                                <th class="p-2 border text-center">Số lượng</th>
+                                <th class="p-2 border text-right">Thành tiền (VNĐ)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td class="p-2 border">Học phí</td>
+                                <td class="p-2 border text-center">${st.soNgayTinhPhi} ngày</td>
+                                <td class="p-2 border text-right">${st.tienHP.toLocaleString()} đ</td>
+                            </tr>
+                            <tr>
+                                <td class="p-2 border">Tiền ăn (32,000đ / ngày chấm cơm)</td>
+                                <td class="p-2 border text-center">${st.soNgayChamCom} ngày</td>
+                                <td class="p-2 border text-right">${st.tienAn.toLocaleString()} đ</td>
+                            </tr>
+                            <tr>
+                                <td class="p-2 border">Giảm học phí (${st.maGiam || 'Không'})</td>
+                                <td class="p-2 border text-center">-</td>
+                                <td class="p-2 border text-right text-red-600">-${st.giamHocPhi.toLocaleString()} đ</td>
+                            </tr>
+                            <tr>
+                                <td class="p-2 border font-medium">Thu học phí (HP - Giảm)</td>
+                                <td class="p-2 border text-center">-</td>
+                                <td class="p-2 border text-right font-medium">${st.thuHocPhi.toLocaleString()} đ</td>
+                            </tr>
+                            <tr>
+                                <td class="p-2 border font-medium">Thu tiền ăn</td>
+                                <td class="p-2 border text-center">-</td>
+                                <td class="p-2 border text-right font-medium">${st.thuTienAn.toLocaleString()} đ</td>
+                            </tr>
+                            <tr class="font-bold bg-indigo-50 text-base">
+                                <td colspan="2" class="p-2 border text-right">TỔNG THU:</td>
+                                <td class="p-2 border text-right text-indigo-900">${st.tongThu.toLocaleString()} đ</td>
+                            </tr>
+                        </tbody>
+                    </table>
+
+                    <div class="mb-3"><p><strong>Ghi chú:</strong> ${st.ghiChu || 'Không có'}</p></div>
+
+                    <!-- Khu vực QR code kích thước lớn -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 border-t pt-3 items-center bg-indigo-50/50 p-4 rounded-xl">
+                        <div>
+                            <h4 class="font-bold text-indigo-900 mb-1 text-sm">THÔNG TIN THANH TOÁN CHUYỂN KHOẢN</h4>
+                            <p class="text-gray-700">Ngân hàng: <strong>BIDV</strong></p>
+                            <p class="text-gray-700">STK: <strong>${account}</strong></p>
+                            <p class="text-gray-700">Chủ TK: <strong>${owner}</strong></p>
+                            <p class="text-red-600 font-semibold mt-1 text-xs">* Quét mã QR bên cạnh, hệ thống ngân hàng tự động điền số tiền và nội dung.</p>
+                        </div>
+                        <div class="text-center flex flex-col items-center">
+                            <img src="${qrBase64}" alt="Mã QR" class="w-56 h-56 md:w-64 md:h-64 border-2 border-indigo-300 rounded-xl shadow-lg object-contain bg-white p-2">
+                            <p class="text-xs text-indigo-900 font-bold mt-2">Nội dung CK: ${qrContent}</p>
+                        </div>
+                    </div>
+
+                    <div class="flex justify-between items-center mt-4 pt-3 border-t">
+                        <div class="text-center">
+                            <p class="font-semibold">Ý kiến phụ huynh</p>
+                            <p class="text-xs text-gray-400">(Ký, ghi rõ họ tên)</p>
+                        </div>
+                        <div class="text-center">
+                            <p class="font-semibold">Người lập phiếu</p>
+                            <p class="text-xs text-gray-400">${nguoiLap}</p>
+                        </div>
+                    </div>
+
+                    <div class="mt-3 flex justify-between items-center no-print">
+                        <button onclick="deleteStudent('${kyKey}', ${originalIndex})" class="text-red-600 hover:text-red-800 text-xs font-semibold"><i class="fa-solid fa-trash mr-1"></i>Xóa học sinh này</button>
+                        <button onclick="downloadSinglePDF(${originalIndex}, '${kyKey}')" class="bg-indigo-600 text-white px-3 py-1.5 rounded text-xs hover:bg-indigo-700"><i class="fa-solid fa-download mr-1"></i>Tải Phiếu PDF</button>
+                    </div>
+                </div>`;
+            }
+            container.innerHTML = html;
+        }
+
+        async function downloadSinglePDF(index, kyKey) {
+            const el = document.getElementById(`phieu-${index}`);
+            if(!el) return alert('Không tìm thấy nội dung phiếu!');
+            
+            const clone = el.cloneNode(true);
+            const noPrintElements = clone.querySelectorAll('.no-print');
+            noPrintElements.forEach(e => e.remove());
+
+            const opt = {
+                margin: 5,
+                filename: `PhieuThu_${phieuThuData[kyKey][index].maHS}_${phieuThuData[kyKey][index].ten.replace(/\s+/g, '_')}.pdf`,
+                image: { type: 'jpeg', quality: 0.98 },
+                html2canvas: { scale: 2, useCORS: true, logging: false },
+                jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+            };
+            html2pdf().from(clone).set(opt).save();
+        }
+
+        async function exportAllPDF() {
+            const kyKey = getCurrentKyKey();
+            const selectedClass = document.getElementById('filterClassSelect').value;
+            const keyword = document.getElementById('searchInput') ? document.getElementById('searchInput').value.toLowerCase().trim() : '';
+            const list = phieuThuData[kyKey] || [];
+            
+            const filtered = list.filter(st => {
+                const matchClass = (selectedClass === 'ALL' || st.lop === selectedClass);
+                const matchKeyword = !keyword || st.ten.toLowerCase().includes(keyword) || st.maHoaDon.toLowerCase().includes(keyword) || st.maHS.toLowerCase().includes(keyword);
+                return matchClass && matchKeyword;
+            });
+
+            if(filtered.length === 0) return alert('Không có dữ liệu phiếu thu phù hợp để tải!');
+
+            alert('Hệ thống đang chuẩn bị tạo file PDF hàng loạt. Vui lòng bấm OK và chờ trong giây lát!');
+
+            const tempDiv = document.createElement('div');
+            tempDiv.style.background = '#ffffff';
+            tempDiv.style.padding = '15px';
+
+            const nguoiLap = document.getElementById('selectNguoiLap').value || 'Chưa phân công';
+            const bin = nganHangInfo.bin || '970418';
+            const account = nganHangInfo.account || '6320459459';
+            const owner = nganHangInfo.owner || 'TRAN VU LUC';
+
+            const parts = kyKey.replace('Tháng ', '').split('/');
+            const monthNum = parseInt(parts[0]) - 1;
+            const yearNum = parseInt(parts[1]);
+
+            for(let st of filtered) {
+                const qrContent = `${st.ten} ${st.maHoaDon}`;
+                const qrUrl = `https://img.vietqr.io/image/${bin}-${account}-compact2.png?amount=${st.tongThu}&addInfo=${encodeURIComponent(qrContent)}&accountName=${encodeURIComponent(owner)}`;
+                const qrBase64 = await getBase64ImageFromUrl(qrUrl);
+                await new Promise(r => setTimeout(r, 30));
+
+                let diemDanhHtml = '<div style="display: grid; grid-template-columns: repeat(11, 1fr); gap: 2px; text-align: center; font-size: 10px; background: white; padding: 5px; border: 1px solid #ddd; margin-bottom: 10px;">';
+                if(st.danhSachDiemDanh) {
+                    st.danhSachDiemDanh.forEach((val, dIdx) => {
+                        let ngayTrongThang = dIdx + 1;
+                        let dateObj = new Date(yearNum, monthNum, ngayTrongThang);
+                        let dayNames = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+                        let thuStr = dayNames[dateObj.getDay()];
+
+                        diemDanhHtml += `<div style="border: 1px solid #eee; padding: 2px; ${val > 0 ? 'background: #e0e7ff; font-weight: bold; color: #312e81;' : 'color: #ccc;'}"><span style="display: block; font-size: 8px; color: #4f46e5; font-weight: bold;">${thuStr}</span><span style="display: block; font-size: 8px; color: #888;">${ngayTrongThang}</span>${val}</div>`;
+                    });
+                }
+                diemDanhHtml += '</div>';
+
+                tempDiv.innerHTML += `
+                <div style="background: white; border: 2px dashed #c7d2fe; padding: 20px; border-radius: 12px; margin-bottom: 20px; page-break-after: always; font-size: 12px;">
+                    <div style="display: flex; justify-content: space-between; border-bottom: 1px solid #e5e7eb; padding-bottom: 10px; margin-bottom: 10px;">
+                        <div>
+                            <h3 style="font-weight: bold; color: #312e81; font-size: 14px; margin: 0;">CÔNG TY TNHH TNL M'DRAK</h3>
+                            <h4 style="font-weight: bold; color: #dc2626; font-size: 16px; margin: 0;">MẦM NON THẦN ĐỒNG SIÊU NHÍ</h4>
+                        </div>
+                        <div style="text-align: right;">
+                            <p style="font-weight: 600; color: #4b5563; margin: 0;">Mã hóa đơn: <span style="color: #4f46e5;">${st.maHoaDon}</span></p>
+                            <p style="font-size: 11px; color: #6b7280; margin: 2px 0 0 0;">Ngày lập: <strong style="color: #312e81;">${fullDateString}</strong> | Kỳ: ${kyKey}</p>
+                        </div>
+                    </div>
+                    <h2 style="text-align: center; font-weight: bold; font-size: 16px; color: #312e81; margin: 10px 0; text-transform: uppercase;">PHIẾU THU HỌC PHÍ & ĂN UỐNG</h2>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; background: #f9fafb; padding: 10px; border-radius: 6px;">
+                        <div><strong>Mã học sinh:</strong> <span style="color: #4f46e5; font-weight: bold;">${st.maHS}</span></div>
+                        <div><strong>Họ và tên trẻ:</strong> <span style="font-weight: bold;">${st.ten}</span></div>
+                        <div><strong>Ngày sinh:</strong> ${st.ngaySinh}</div>
+                        <div><strong>Lớp / Hình thức:</strong> <span style="color: #312e81; font-weight: bold;">${st.lop}</span></div>
+                        <div><strong>Phụ huynh:</strong> ${st.phuHuynh || ''}</div>
+                        <div><strong>Điện thoại:</strong> ${st.dienThoai || ''}</div>
+                    </div>
+                    <div style="margin-bottom: 10px;">
+                        <strong style="color: #312e81; font-size: 11px;">Điểm danh theo ngày (Thứ & Ngày):</strong>
+                        ${diemDanhHtml}
+                    </div>
+                    <table style="width: 100%; border-collapse: collapse; margin-bottom: 10px;">
+                        <thead>
+                            <tr style="background: #312e81; color: white;">
+                                <th style="padding: 6px; border: 1px solid #ddd; text-align: left;">Nội dung thu</th>
+                                <th style="padding: 6px; border: 1px solid #ddd; text-align: center;">Số lượng</th>
+                                <th style="padding: 6px; border: 1px solid #ddd; text-align: right;">Thành tiền (VNĐ)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td style="padding: 5px; border: 1px solid #ddd;">Học phí</td>
+                                <td style="padding: 5px; border: 1px solid #ddd; text-align: center;">${st.soNgayTinhPhi} ngày</td>
+                                <td style="padding: 5px; border: 1px solid #ddd; text-align: right;">${st.tienHP.toLocaleString()} đ</td>
+                            </tr>
+                            <tr>
+                                <td style="padding: 5px; border: 1px solid #ddd;">Tiền ăn (32,000đ / ngày chấm cơm)</td>
+                                <td style="padding: 5px; border: 1px solid #ddd; text-align: center;">${st.soNgayChamCom} ngày</td>
+                                <td style="padding: 5px; border: 1px solid #ddd; text-align: right;">${st.tienAn.toLocaleString()} đ</td>
+                            </tr>
+                            <tr>
+                                <td style="padding: 5px; border: 1px solid #ddd;">Giảm học phí (${st.maGiam || 'Không'})</td>
+                                <td style="padding: 5px; border: 1px solid #ddd; text-align: center;">-</td>
+                                <td style="padding: 5px; border: 1px solid #ddd; text-align: right; color: #dc2626;">-${st.giamHocPhi.toLocaleString()} đ</td>
+                            </tr>
+                            <tr>
+                                <td style="padding: 5px; border: 1px solid #ddd; font-weight: bold;">Thu học phí (HP - Giảm)</td>
+                                <td style="padding: 5px; border: 1px solid #ddd; text-align: center;">-</td>
+                                <td style="padding: 5px; border: 1px solid #ddd; text-align: right; font-weight: bold;">${st.thuHocPhi.toLocaleString()} đ</td>
+                            </tr>
+                            <tr>
+                                <td style="padding: 5px; border: 1px solid #ddd; font-weight: bold;">Thu tiền ăn</td>
+                                <td style="padding: 5px; border: 1px solid #ddd; text-align: center;">-</td>
+                                <td style="padding: 5px; border: 1px solid #ddd; text-align: right; font-weight: bold;">${st.thuTienAn.toLocaleString()} đ</td>
+                            </tr>
+                            <tr style="font-weight: bold; background: #e0e7ff; font-size: 13px;">
+                                <td colspan="2" style="padding: 6px; border: 1px solid #ddd; text-align: right;">TỔNG THU:</td>
+                                <td style="padding: 6px; border: 1px solid #ddd; text-align: right; color: #312e81;">${st.tongThu.toLocaleString()} đ</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <div style="margin-bottom: 10px;"><strong>Ghi chú:</strong> ${st.ghiChu || 'Không có'}</div>
+                    
+                    <div style="display: flex; justify-content: space-between; border-top: 1px solid #e5e7eb; padding-top: 10px; align-items: center; background: #f8fafc; padding: 12px; border-radius: 8px;">
+                        <div style="font-size: 11px;">
+                            <p style="margin: 0; font-weight: bold; color: #312e81;">THANH TOÁN CHUYỂN KHOẢN</p>
+                            <p style="margin: 2px 0;">Ngân hàng: <strong>BIDV</strong></p>
+                            <p style="margin: 2px 0;">STK: <strong>${account}</strong></p>
+                            <p style="margin: 2px 0;">Chủ TK: <strong>${owner}</strong></p>
+                        </div>
+                        <div style="text-align: center;">
+                            <img src="${qrBase64}" alt="QR" style="width: 170px; height: 170px; border: 2px solid #a5b4fc; border-radius: 10px; object-fit: contain; background: white; padding: 4px;">
+                            <p style="font-size: 9px; color: #312e81; font-weight: bold; margin: 3px 0 0 0;">Nội dung: ${qrContent}</p>
+                        </div>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; margin-top: 15px; padding-top: 10px; border-top: 1px solid #eee;">
+                        <div style="text-align: center;"><p style="font-weight: bold; margin:0;">Ý kiến phụ huynh</p><p style="font-size: 10px; color: #888; margin:0;">(Ký, ghi rõ họ tên)</p></div>
+                        <div style="text-align: center;"><p style="font-weight: bold; margin:0;">Người lập phiếu</p><p style="font-size: 10px; color: #888; margin:0;">${nguoiLap}</p></div>
+                    </div>
+                </div>`;
+            }
+
+            const opt = {
+                margin: 5,
+                filename: `PhieuThu_TatCa_${kyKey.replace(/[\/\s]/g, '_')}.pdf`,
+                image: { type: 'jpeg', quality: 0.98 },
+                html2canvas: { scale: 2, useCORS: true, logging: false },
+                jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+            };
+            html2pdf().from(tempDiv).set(opt).save();
+        }
+
+        // --- 4. BÁO CÁO THU ---
+        function renderDanhSachKyBaoCao() {
+            const container = document.getElementById('danhSachKyContainer');
+            const keys = Object.keys(phieuThuData);
+
+            document.getElementById('chiTietBaoCaoSec').classList.add('hidden');
+            container.parentElement.classList.remove('hidden');
+
+            if(keys.length === 0) {
+                container.innerHTML = '<p class="text-gray-500 col-span-3 text-center py-6 text-sm">Chưa có kỳ thu nào được tạo dữ liệu.</p>';
+                return;
+            }
+
+            let html = '';
+            keys.forEach(k => {
+                const list = phieuThuData[k];
+                let totalCanThu = list.reduce((sum, item) => sum + item.tongThu, 0);
+                let totalDaDong = list.reduce((sum, item) => sum + item.daDong, 0);
+                let isComplete = totalDaDong >= totalCanThu && totalCanThu > 0;
+                let statusBadge = isComplete 
+                    ? '<span class="bg-emerald-100 text-emerald-800 px-2.5 py-1 rounded-full text-xs font-semibold">Đã hoàn thành</span>'
+                    : '<span class="bg-amber-100 text-amber-800 px-2.5 py-1 rounded-full text-xs font-semibold">Chưa hoàn thành</span>';
+
+                html += `
+                <div onclick="xemChiTietBaoCao('${k}')" class="bg-white border rounded-xl p-5 shadow-sm hover:shadow-md transition cursor-pointer border-l-4 ${isComplete ? 'border-l-emerald-500' : 'border-l-amber-500'}">
+                    <div class="flex justify-between items-start mb-2">
+                        <h4 class="font-bold text-indigo-900 text-lg">${k}</h4>
+                        ${statusBadge}
+                    </div>
+                    <p class="text-xs text-gray-500 mb-2">Tổng số học sinh: <strong>${list.length}</strong></p>
+                    <p class="text-xs text-gray-600">Cần thu: <strong class="text-indigo-700">${totalCanThu.toLocaleString()} đ</strong></p>
+                    <p class="text-xs text-gray-600">Đã thu: <strong class="text-emerald-600">${totalDaDong.toLocaleString()} đ</strong></p>
+                </div>`;
+            });
+            container.innerHTML = html;
+        }
+
+        function xemChiTietBaoCao(kyKey) {
+            activeBaoCaoKy = kyKey;
+            document.getElementById('danhSachKyContainer').parentElement.classList.add('hidden');
+            document.getElementById('chiTietBaoCaoSec').classList.remove('hidden');
+            document.getElementById('bcKyTitle').innerText = `Báo Cáo Thu - ${kyKey}`;
+            document.getElementById('searchBaoCaoInput').value = ''; 
+            renderBaoCaoTable(kyKey);
+        }
+
+        function dongChiTietBaoCao() {
+            activeBaoCaoKy = null;
+            renderDanhSachKyBaoCao();
+        }
+
+        function renderBaoCaoTable(kyKey) {
+            const list = phieuThuData[kyKey] || [];
+            const tbody = document.getElementById('baoCaoTableBody');
+            const keyword = document.getElementById('searchBaoCaoInput') ? document.getElementById('searchBaoCaoInput').value.toLowerCase().trim() : '';
+            
+            const filterTrangThaiSelect = document.getElementById('filterTrangThaiSelect');
+            const trangThaiVal = filterTrangThaiSelect ? filterTrangThaiSelect.value : 'ALL';
+
+            const filteredList = list.filter(st => {
+                const conLai = st.tongThu - st.daDong;
+                const matchKeyword = !keyword || st.ten.toLowerCase().includes(keyword) || st.maHoaDon.toLowerCase().includes(keyword) || st.maHS.toLowerCase().includes(keyword);
+                
+                let matchTrangThai = true;
+                if (trangThaiVal === 'CHUA_NOP') {
+                    matchTrangThai = (st.daDong === 0);
+                } else if (trangThaiVal === 'NOP_MOT_PHAN') {
+                    matchTrangThai = (st.daDong > 0 && conLai > 0);
+                } else if (trangThaiVal === 'DA_NOP_DU') {
+                    matchTrangThai = (conLai <= 0);
+                }
+
+                return matchKeyword && matchTrangThai;
+            });
+
+            let tongCanThu = 0, tongDaDong = 0;
+            list.forEach(st => {
+                tongCanThu += st.tongThu;
+                tongDaDong += st.daDong;
+            });
+
+            let tongTienChuaNopLoc = filteredList.reduce((sum, st) => sum + (st.tongThu - st.daDong), 0);
+
+            if (filteredList.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="9" class="text-center p-4 text-gray-500">Không tìm thấy học sinh phù hợp với điều kiện lọc.</td></tr>`;
+            } else {
+                tbody.innerHTML = '';
+            }
+
+            filteredList.forEach((st, idx) => {
+                const originalIndex = list.findIndex(item => item.maHoaDon === st.maHoaDon);
+                const conLai = st.tongThu - st.daDong;
+                const statusBadge = conLai <= 0 
+                    ? '<span class="bg-emerald-100 text-emerald-800 px-2 py-1 rounded text-xs font-semibold">Đã thu đủ</span>' 
+                    : (st.daDong > 0 ? '<span class="bg-amber-100 text-amber-800 px-2 py-1 rounded text-xs font-semibold">Thu một phần</span>' : '<span class="bg-red-100 text-red-800 px-2 py-1 rounded text-xs font-semibold">Chưa thu (Báo nợ)</span>');
+
+                tbody.innerHTML += `<tr>
+                    <td class="p-3 border">${idx + 1}</td>
+                    <td class="p-3 border font-medium">${st.ten} <br><span class="text-xs text-indigo-600">${st.maHS}</span></td>
+                    <td class="p-3 border">${st.lop}</td>
+                    <td class="p-3 border text-right font-semibold">${st.tongThu.toLocaleString()} đ</td>
+                    <td class="p-3 border text-right text-emerald-600 font-semibold">${st.daDong.toLocaleString()} đ</td>
+                    <td class="p-3 border text-right text-red-600 font-semibold">${conLai.toLocaleString()} đ</td>
+                    <td class="p-3 border text-center">${statusBadge}</td>
+                    <td class="p-3 border text-center">
+                        <input type="number" value="${st.daDong}" onchange="updateDaDong('${kyKey}', ${originalIndex}, this.value)" class="w-24 border rounded px-2 py-1 text-right text-xs outline-none focus:ring-1 focus:ring-indigo-500" placeholder="Số tiền">
+                    </td>
+                    <td class="p-3 border text-center">
+                        <button onclick="deleteStudentFromBaoCao('${kyKey}', ${originalIndex})" class="text-red-600 hover:text-red-800 text-xs"><i class="fa-solid fa-trash"></i></button>
+                    </td>
+                </tr>`;
+            });
+
+            document.getElementById('bcTongCanThu').innerText = tongCanThu.toLocaleString() + ' đ';
+            document.getElementById('bcDaDong').innerText = tongDaDong.toLocaleString() + ' đ';
+            document.getElementById('bcConLai').innerText = (tongCanThu - tongDaDong).toLocaleString() + ' đ';
+
+            if (trangThaiVal !== 'ALL' && filteredList.length > 0) {
+                tbody.innerHTML += `
+                    <tr class="bg-red-50 font-bold border-t-2 border-red-200">
+                        <td colspan="5" class="p-3 text-right text-red-800">TỔNG TIỀN CHƯA NỘP (THEO BỘ LỌC):</td>
+                        <td colspan="4" class="p-3 text-left text-red-600 text-base">${tongTienChuaNopLoc.toLocaleString()} đ (${filteredList.length} học sinh)</td>
+                    </tr>
+                `;
+            }
+        }
+
+        function updateDaDong(kyKey, idx, value) {
+            const amount = Number(value) || 0;
+            phieuThuData[kyKey][idx].daDong = amount;
+            localStorage.setItem('physsData') // local storage save
+            localStorage.setItem('phieuThuData', JSON.stringify(phieuThuData));
+            renderBaoCaoTable(kyKey);
+        }
+
+        function deleteStudentFromBaoCao(kyKey, idx) {
+            if(confirm(`Bạn có muốn xóa học sinh này khỏi báo cáo kỳ ${kyKey} không?`)) {
+                phieuThuData[kyKey].splice(idx, 1);
+                localStorage.setItem('phieuThuData', JSON.stringify(phieuThuData));
+                renderBaoCaoTable(kyKey);
+            }
+        }
+
+        // Khởi chạy mặc định khi load trang
+        renderNguoiLap();
+        renderNganHangTab();
+        updateSelects();
+    </script>
+</body>
+</html>
