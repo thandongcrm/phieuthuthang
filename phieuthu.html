@@ -3,249 +3,267 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Hệ Thống Quản Lý Phiếu Thu - Mầm Non Thần Đồng Siêu Nhí</title>
-    <!-- Tailwind CSS & FontAwesome -->
+    <title>Quản Lý Phiếu Thu Học Phí - Thần Đồng Siêu Nhí</title>
+    
+    <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- FontAwesome Icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <!-- SheetJS để đọc file Excel -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-    <!-- html2pdf để xuất file PDF -->
+    
+    <!-- SheetJS (XLSX) cho việc đọc Excel -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    
+    <!-- html2pdf.js cho việc tải PDF -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+    <!-- Firebase SDK (Compat version tích hợp trực tiếp vào HTML) -->
+    <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
+
     <style>
         @media print {
             .no-print { display: none !important; }
+            .page-break { 
+                page-break-after: always !important; 
+                break-after: page !important;
+                page-break-inside: avoid !important;
+                break-inside: avoid !important;
+            }
         }
-        .page-break { page-break-after: always; break-after: page; }
+        .page-break {
+            page-break-after: always;
+            break-after: page;
+            page-break-inside: avoid;
+            break-inside: avoid;
+        }
     </style>
 </head>
 <body class="bg-gray-100 font-sans text-gray-800">
 
     <div class="flex h-screen overflow-hidden">
         <!-- Sidebar -->
-        <div class="w-64 bg-indigo-900 text-white flex flex-col no-print">
-            <div class="p-5 text-center border-b border-indigo-800">
-                <h1 class="font-bold text-sm">MẦM NON THẦN ĐỒNG SIÊU NHÍ</h1>
+        <aside class="w-64 bg-indigo-900 text-white flex flex-col no-print shadow-xl">
+            <div class="p-5 border-b border-indigo-800">
+                <h1 class="font-bold text-base text-yellow-300">THẦN ĐỒNG SIÊU NHÍ</h1>
                 <p class="text-xs text-indigo-300 mt-1">Hệ Thống Quản Lý Phiếu Thu</p>
             </div>
-            <nav class="flex-1 p-4 space-y-2">
-                <button onclick="switchTab('nguoiLapTab')" id="btn-nguoiLapTab" class="w-full flex items-center space-x-3 px-4 py-2.5 rounded-lg bg-indigo-800 text-white transition text-sm font-medium"><i class="fa-solid fa-user-tie"></i><span>1. Người Lập Phiếu</span></button>
-                <button onclick="switchTab('nganHangTab')" id="btn-nganHangTab" class="w-full flex items-center space-x-3 px-4 py-2.5 rounded-lg hover:bg-indigo-800 transition text-sm font-medium"><i class="fa-solid fa-building-columns"></i><span>2. Tài Khoản VietQR</span></button>
-                <button onclick="switchTab('taoPhieuTab')" id="btn-taoPhieuTab" class="w-full flex items-center space-x-3 px-4 py-2.5 rounded-lg hover:bg-indigo-800 transition text-sm font-medium"><i class="fa-solid fa-file-invoice-dollar"></i><span>3. Tạo Phiếu Thu (Excel)</span></button>
-                <button onclick="switchTab('baoCaoTab')" id="btn-baoCaoTab" class="w-full flex items-center space-x-3 px-4 py-2.5 rounded-lg hover:bg-indigo-800 transition text-sm font-medium"><i class="fa-solid fa-chart-pie"></i><span>4. Báo Cáo Thu</span></button>
+            
+            <nav class="flex-1 p-4 space-y-2 overflow-y-auto">
+                <button onclick="switchTab('nguoiLapTab')" id="btn-nguoiLapTab" class="w-full text-left px-4 py-2.5 rounded-lg text-sm font-medium hover:bg-indigo-800 transition flex items-center"><i class="fa-solid fa-users-gear mr-3 w-5"></i> Người Lập Phiếu</button>
+                <button onclick="switchTab('nganHangTab')" id="btn-nganHangTab" class="w-full text-left px-4 py-2.5 rounded-lg text-sm font-medium hover:bg-indigo-800 transition flex items-center"><i class="fa-solid fa-qrcode mr-3 w-5"></i> Cấu Hình VietQR</button>
+                <button onclick="switchTab('taoPhieuTab')" id="btn-taoPhieuTab" class="w-full text-left px-4 py-2.5 rounded-lg text-sm font-medium bg-indigo-800 transition flex items-center"><i class="fa-solid fa-file-invoice-dollar mr-3 w-5"></i> Tạo & In Phiếu Thu</button>
+                <button onclick="switchTab('baoCaoTab')" id="btn-baoCaoTab" class="w-full text-left px-4 py-2.5 rounded-lg text-sm font-medium hover:bg-indigo-800 transition flex items-center"><i class="fa-solid fa-chart-pie mr-3 w-5"></i> Báo Cáo Thu Học Phí</button>
             </nav>
-        </div>
+
+            <div class="p-4 border-t border-indigo-800 text-xs text-indigo-300">
+                <p id="currentDateDisplay" class="font-medium"></p>
+                <p class="mt-1 text-emerald-400"><i class="fa-solid fa-circle text-[8px] mr-1"></i> Đã kết nối Firebase</p>
+            </div>
+        </aside>
 
         <!-- Main Content -->
-        <div class="flex-1 flex flex-col overflow-y-auto">
-            <header class="bg-white shadow px-6 py-4 flex justify-between items-center no-print">
-                <h2 id="pageTitle" class="text-xl font-bold text-indigo-900">Quản Lý Người Lập Phiếu</h2>
-                <div class="text-sm text-gray-600"><span id="currentDateDisplay"></span></div>
+        <main class="flex-1 flex flex-col overflow-y-auto">
+            <header class="bg-white shadow-sm px-6 py-4 flex justify-between items-center no-print">
+                <h2 id="pageTitle" class="text-lg font-bold text-indigo-900">Tạo Phiếu Thu Từ Excel</h2>
+                <div class="flex items-center space-x-3">
+                    <span class="text-xs text-gray-500">Người lập phiếu hiện tại:</span>
+                    <select id="selectNguoiLap" class="border rounded px-3 py-1.5 text-xs bg-gray-50 font-semibold text-indigo-900 outline-none focus:ring-2 focus:ring-indigo-500">
+                        <option value="">-- Chọn người lập --</option>
+                    </select>
+                </div>
             </header>
 
-            <main class="p-6">
+            <div class="p-6 flex-1">
+                
                 <!-- TAB 1: NGƯỜI LẬP PHIẾU -->
-                <div id="nguoiLapTab" class="tab-content space-y-6">
-                    <div class="bg-white p-6 rounded-xl shadow">
-                        <h3 class="text-lg font-semibold mb-4 text-indigo-800">Thêm Người Lập Phiếu Mới</h3>
+                <div id="nguoiLapTab" class="tab-content hidden max-w-4xl mx-auto space-y-6">
+                    <div class="bg-white p-6 rounded-xl shadow-sm border">
+                        <h3 class="font-bold text-indigo-900 text-base mb-4"><i class="fa-solid fa-user-plus mr-2"></i> Thêm Người Lập Phiếu Mới</h3>
                         <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                            <input type="text" id="nlName" placeholder="Họ tên người lập" class="border rounded-lg px-4 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
-                            <input type="text" id="nlRole" placeholder="Chức vụ (Ví dụ: Thủ quỹ, Kế toán)" class="border rounded-lg px-4 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
-                            <button onclick="addNguoiLap()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2 rounded-lg text-sm transition"><i class="fa-solid fa-plus mr-2"></i>Thêm Người Lập</button>
-                        </div>
-                    </div>
-                    <div class="bg-white p-6 rounded-xl shadow">
-                        <h3 class="text-lg font-semibold mb-4 text-indigo-800">Danh Sách Người Lập Phiếu</h3>
-                        <table class="w-full border-collapse text-sm">
-                            <thead>
-                                <tr class="bg-indigo-50 text-indigo-900 text-left">
-                                    <th class="p-3 border">STT</th>
-                                    <th class="p-3 border">Họ Tên</th>
-                                    <th class="p-3 border">Chức Vụ</th>
-                                    <th class="p-3 border text-center">Thao Tác</th>
-                                </tr>
-                            </thead>
-                            <tbody id="nguoiLapTableBody"></tbody>
-                        </table>
-                    </div>
-                </div>
-
-                <!-- TAB 2: TÀI KHOẢN VIETQR -->
-                <div id="nganHangTab" class="tab-content space-y-6 hidden">
-                    <div class="bg-white p-6 rounded-xl shadow">
-                        <h3 class="text-lg font-semibold mb-4 text-indigo-800">Cấu Hình Tài Khoản Nhận Tiền (VietQR)</h3>
-                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4 text-sm">
                             <div>
-                                <label class="block font-medium mb-1">Mã BIN Ngân Hàng (BIDV: 970418)</label>
-                                <input type="text" id="bankBin" placeholder="970418" class="w-full border rounded-lg px-4 py-2 focus:ring-2 focus:ring-indigo-500 outline-none">
+                                <label class="block text-xs font-semibold text-gray-600 mb-1">Họ và tên</label>
+                                <input type="text" id="nlName" placeholder="Ví dụ: Nguyễn Văn A" class="w-full border rounded px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-indigo-500">
                             </div>
                             <div>
-                                <label class="block font-medium mb-1">Số Tài Khoản</label>
-                                <input type="text" id="bankAccount" placeholder="6320459459" class="w-full border rounded-lg px-4 py-2 focus:ring-2 focus:ring-indigo-500 outline-none">
+                                <label class="block text-xs font-semibold text-gray-600 mb-1">Chức vụ / Vai trò</label>
+                                <input type="text" id="nlRole" placeholder="Ví dụ: Thủ quỹ / Kế toán" class="w-full border rounded px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-indigo-500">
                             </div>
-                            <div>
-                                <label class="block font-medium mb-1">Tên Chủ Tài Khoản (Không dấu, Viết hoa)</label>
-                                <input type="text" id="bankOwner" placeholder="TRAN VU LUC" class="w-full border rounded-lg px-4 py-2 focus:ring-2 focus:ring-indigo-500 outline-none">
+                            <div class="flex items-end">
+                                <button onclick="addNguoiLap()" class="w-full bg-indigo-600 text-white py-2 rounded text-sm font-semibold hover:bg-indigo-700 transition shadow">Thêm Người Lập</button>
                             </div>
                         </div>
-                        <button onclick="saveNganHang()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-2 rounded-lg text-sm font-medium transition"><i class="fa-solid fa-save mr-2"></i>Lưu Thông Tin Tài Khoản</button>
                     </div>
 
-                    <div class="bg-white p-6 rounded-xl shadow">
-                        <h3 class="text-lg font-semibold mb-4 text-indigo-800">Thông Tin Tài Khoản Đang Dùng</h3>
-                        <div id="nganHangHienTai" class="p-4 bg-gray-50 rounded-lg border text-sm">
-                            <p class="text-gray-500">Chưa cấu hình tài khoản.</p>
+                    <div class="bg-white p-6 rounded-xl shadow-sm border">
+                        <h3 class="font-bold text-indigo-900 text-base mb-4"><i class="fa-solid fa-list mr-2"></i> Danh Sách Người Lập Phiếu</h3>
+                        <div class="overflow-x-auto">
+                            <table class="w-full border-collapse text-sm">
+                                <thead>
+                                    <tr class="bg-indigo-900 text-white text-left">
+                                        <th class="p-3 border w-16">STT</th>
+                                        <th class="p-3 border">Họ và tên</th>
+                                        <th class="p-3 border">Chức vụ</th>
+                                        <th class="p-3 border text-center w-24">Thao tác</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="nguoiLapTableBody"></tbody>
+                            </table>
                         </div>
                     </div>
                 </div>
 
-                <!-- TAB 3: TẠO PHIẾU THU -->
-                <div id="taoPhieuTab" class="tab-content space-y-6 hidden">
-                    <div class="bg-white p-6 rounded-xl shadow">
-                        <h3 class="text-lg font-semibold mb-4 text-indigo-800">1. Chọn Kỳ Báo Cáo & Cấu Hình Đơn Giá</h3>
-                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4 text-sm">
+                <!-- TAB 2: CẤU HÌNH NGÂN HÀNG VIETQR -->
+                <div id="nganHangTab" class="tab-content hidden max-w-2xl mx-auto space-y-6">
+                    <div class="bg-white p-6 rounded-xl shadow-sm border">
+                        <h3 class="font-bold text-indigo-900 text-base mb-4"><i class="fa-solid fa-building-columns mr-2"></i> Cấu Hình Tài Khoản Nhận Tiền VietQR</h3>
+                        <div class="space-y-4">
                             <div>
-                                <label class="block font-medium mb-1">Tháng</label>
-                                <select id="kyThang" onchange="onKyChange()" class="w-full border rounded-lg px-4 py-2 focus:ring-2 focus:ring-indigo-500 outline-none bg-white">
-                                    <option value="01">Tháng 1</option><option value="02">Tháng 2</option><option value="03">Tháng 3</option>
-                                    <option value="04">Tháng 4</option><option value="05">Tháng 5</option><option value="06">Tháng 6</option>
-                                    <option value="07" selected>Tháng 7</option><option value="08">Tháng 8</option><option value="09">Tháng 9</option>
-                                    <option value="10">Tháng 10</option><option value="11">Tháng 11</option><option value="12">Tháng 12</option>
-                                </select>
+                                <label class="block text-xs font-semibold text-gray-600 mb-1">Mã BIN Ngân hàng</label>
+                                <input type="text" id="bankBin" value="970418" class="w-full border rounded px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-indigo-500">
                             </div>
                             <div>
-                                <label class="block font-medium mb-1">Năm</label>
-                                <input type="number" id="kyNam" value="2026" onchange="onKyChange()" class="w-full border rounded-lg px-4 py-2 focus:ring-2 focus:ring-indigo-500 outline-none">
+                                <label class="block text-xs font-semibold text-gray-600 mb-1">Số tài khoản nhận tiền</label>
+                                <input type="text" id="bankAccount" value="6320459459" class="w-full border rounded px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-indigo-500">
                             </div>
                             <div>
-                                <label class="block font-medium mb-1">Người lập phiếu</label>
-                                <select id="selectNguoiLap" class="w-full border rounded-lg px-4 py-2 focus:ring-2 focus:ring-indigo-500 outline-none bg-white"></select>
+                                <label class="block text-xs font-semibold text-gray-600 mb-1">Tên chủ tài khoản</label>
+                                <input type="text" id="bankOwner" value="TRAN VU LUC" class="w-full border rounded px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-indigo-500 uppercase">
                             </div>
-                        </div>
-
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 border-t pt-4 text-sm">
-                            <div>
-                                <label class="block font-medium mb-1">Đơn giá học phí mặc định / ngày (VNĐ)</label>
-                                <input type="number" id="defaultDonGiaHP" value="50000" class="w-full border rounded-lg px-4 py-2 focus:ring-2 focus:ring-indigo-500 outline-none">
-                            </div>
-                            <div>
-                                <label class="block font-medium mb-1">Đơn giá tiền ăn mặc định / ngày (VNĐ)</label>
-                                <input type="number" id="defaultDonGiaAn" value="32000" class="w-full border rounded-lg px-4 py-2 focus:ring-2 focus:ring-indigo-500 outline-none">
-                            </div>
-                        </div>
-
-                        <div class="flex items-center justify-between border-t pt-4 mt-4">
-                            <div>
-                                <h4 class="font-medium text-gray-700 text-sm">Tải File Mẫu Excel Chuẩn</h4>
-                                <p class="text-xs text-gray-500">Tải form mẫu chuẩn gồm đầy đủ các cột thông tin học sinh và bảng điểm danh từ ngày 1 đến 31.</p>
-                            </div>
-                            <button onclick="downloadExcelTemplate()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg text-sm transition"><i class="fa-solid fa-download mr-2"></i>Tải Form Mẫu Excel</button>
-                        </div>
-
-                        <div class="flex items-center justify-between border-t pt-4 mt-4">
-                            <div>
-                                <h4 class="font-medium text-gray-700 text-sm">Import Dữ Liệu Học Sinh Từ Excel</h4>
-                                <p class="text-xs text-gray-500">Hệ thống tự động đồng bộ học phí, tiền ăn (32,000đ/ngày chấm cơm), giảm học phí và tổng thu.</p>
-                            </div>
-                            <input type="file" id="excelFile" accept=".xlsx, .xls" onchange="handleExcelImport(event)" class="block text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 cursor-pointer">
+                            <button onclick="saveNganHang()" class="w-full bg-indigo-600 text-white py-2.5 rounded text-sm font-semibold hover:bg-indigo-700 transition shadow">Lưu Cấu Hình Ngân Hàng</button>
                         </div>
                     </div>
 
-                    <!-- Hiển thị danh sách phiếu đã tạo theo kỳ -->
-                    <div class="bg-white p-6 rounded-xl shadow">
-                        <div class="flex flex-wrap justify-between items-center mb-4 gap-3">
-                            <h3 id="taoPhieuTitle" class="text-lg font-semibold text-indigo-800">Danh Sách Phiếu Thu Đã Tạo</h3>
-                            
-                            <div class="flex flex-wrap items-center gap-2 no-print">
-                                <div class="relative">
-                                    <span class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-gray-400">
-                                        <i class="fa-solid fa-search"></i>
-                                    </span>
-                                    <input type="text" id="searchInput" oninput="refreshPhieuView()" placeholder="Tìm theo tên hoặc mã..." class="border rounded-lg pl-9 pr-3 py-1.5 text-sm focus:ring-2 focus:ring-indigo-500 outline-none w-64">
+                    <div class="bg-indigo-50 p-6 rounded-xl border border-indigo-200">
+                        <h4 class="font-bold text-indigo-900 text-sm mb-2"><i class="fa-solid fa-circle-info mr-1 text-indigo-600"></i> Thông tin đang áp dụng chung:</h4>
+                        <div id="nganHangHienTai" class="text-indigo-800 space-y-1"></div>
+                    </div>
+                </div>
+
+                <!-- TAB 3: TẠO VÀ IN PHIẾU THU -->
+                <div id="taoPhieuTab" class="tab-content space-y-6">
+                    <div class="bg-white p-6 rounded-xl shadow-sm border no-print space-y-4">
+                        <div class="flex flex-wrap justify-between items-center gap-4">
+                            <div class="flex items-center space-x-3">
+                                <div>
+                                    <label class="block text-[11px] font-semibold text-gray-600 mb-1">Chọn Kỳ Thu (Tháng):</label>
+                                    <select id="kyThang" onchange="onKyChange()" class="border rounded px-3 py-1.5 text-sm font-bold text-indigo-900 bg-gray-50 outline-none">
+                                        <option value="1">Tháng 1</option><option value="2">Tháng 2</option><option value="3">Tháng 3</option>
+                                        <option value="4">Tháng 4</option><option value="5">Tháng 5</option><option value="6">Tháng 6</option>
+                                        <option value="7">Tháng 7</option><option value="8">Tháng 8</option><option value="9">Tháng 9</option>
+                                        <option value="10">Tháng 10</option><option value="11">Tháng 11</option><option value="12">Tháng 12</option>
+                                    </select>
                                 </div>
+                                <div>
+                                    <label class="block text-[11px] font-semibold text-gray-600 mb-1">Năm:</label>
+                                    <select id="kyNam" onchange="onKyChange()" class="border rounded px-3 py-1.5 text-sm font-bold text-indigo-900 bg-gray-50 outline-none">
+                                        <option value="2025">2025</option><option value="2026">2026</option><option value="2027">2027</option>
+                                    </select>
+                                </div>
+                            </div>
 
-                                <label class="text-sm font-medium text-gray-600">Chọn lớp:</label>
-                                <select id="filterClassSelect" onchange="refreshPhieuView()" class="border rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-indigo-500 outline-none bg-white">
+                            <div class="flex items-center space-x-2">
+                                <button onclick="downloadExcelTemplate()" class="bg-emerald-600 text-white px-4 py-2 rounded text-xs font-semibold hover:bg-emerald-700 shadow transition"><i class="fa-solid fa-file-excel mr-1"></i> Tải File Mẫu Excel</button>
+                                <label class="bg-indigo-600 text-white px-4 py-2 rounded text-xs font-semibold hover:bg-indigo-700 shadow transition cursor-pointer">
+                                    <i class="fa-solid fa-upload mr-1"></i> Import Dữ Liệu Excel
+                                    <input type="file" id="excelFile" accept=".xlsx, .xls" onchange="handleExcelImport(event)" class="hidden">
+                                </label>
+                            </div>
+                        </div>
+
+                        <hr class="border-gray-200">
+
+                        <div class="flex flex-wrap justify-between items-center gap-4">
+                            <div class="flex items-center space-x-3">
+                                <span class="text-xs font-bold text-indigo-900">Đơn giá học phí chuẩn (VNĐ/ngày):</span>
+                                <input type="number" id="defaultDonGiaHP" value="50000" class="w-32 border rounded px-3 py-1.5 text-sm font-bold text-indigo-900 bg-gray-50 outline-none">
+                            </div>
+                            <div class="flex items-center space-x-2">
+                                <button onclick="openEditAllModal()" class="bg-amber-600 text-white px-3 py-1.5 rounded text-xs font-semibold hover:bg-amber-700 shadow transition"><i class="fa-solid fa-pen-to-square mr-1"></i> Chỉnh Sửa Nhanh Học Sinh</button>
+                                <button onclick="deleteCurrentKy()" class="bg-red-600 text-white px-3 py-1.5 rounded text-xs font-semibold hover:bg-red-700 shadow transition"><i class="fa-solid fa-trash-can mr-1"></i> Xóa Kỳ Này</button>
+                            </div>
+                        </div>
+
+                        <div class="bg-indigo-50/50 p-4 rounded-xl border border-indigo-100 flex flex-wrap justify-between items-center gap-4">
+                            <div class="flex flex-wrap items-center gap-2 flex-1">
+                                <div id="quickClassButtons" class="flex flex-wrap gap-1.5"></div>
+                            </div>
+                            <div class="flex items-center space-x-3">
+                                <select id="filterClassSelect" onchange="refreshPhieuView()" class="border rounded px-3 py-1.5 text-xs bg-white font-medium text-indigo-900 outline-none">
                                     <option value="ALL">-- Tất cả các lớp --</option>
                                 </select>
-                            </div>
-
-                            <div class="flex flex-wrap gap-2 no-print">
-                                <button onclick="openEditAllModal()" class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-2 rounded-lg text-sm transition"><i class="fa-solid fa-table-list mr-1"></i>Bảng Sửa Nhanh</button>
-                                <button onclick="deleteCurrentKy()" class="bg-red-500 hover:bg-red-600 text-white px-3 py-2 rounded-lg text-sm transition"><i class="fa-solid fa-trash-can mr-1"></i>Xóa Kỳ Này</button>
-                                <button onclick="exportAllPDF()" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg text-sm transition"><i class="fa-solid fa-file-pdf mr-1"></i>Tải PDF Đang Xem</button>
+                                <div class="relative">
+                                    <input type="text" id="searchInput" oninput="refreshPhieuView()" placeholder="Tìm tên/Mã HS..." class="border rounded pl-8 pr-3 py-1.5 text-xs bg-white outline-none w-48">
+                                    <i class="fa-solid fa-search absolute left-2.5 top-2 text-gray-400 text-xs"></i>
+                                </div>
+                                <button onclick="exportAllPDF()" class="bg-indigo-900 text-white px-4 py-1.5 rounded text-xs font-semibold hover:bg-indigo-800 shadow transition"><i class="fa-solid fa-file-pdf mr-1"></i> Tải Tất Cả PDF</button>
                             </div>
                         </div>
+                    </div>
 
-                        <div id="quickClassButtons" class="flex flex-wrap gap-2 mb-6 p-3 bg-indigo-50 rounded-lg border border-indigo-100 no-print"></div>
+                    <div class="bg-white p-4 rounded-xl shadow-sm border mb-4 no-print flex justify-between items-center">
+                        <h3 id="taoPhieuTitle" class="font-bold text-indigo-900 text-base">Danh Sách Phiếu Thu</h3>
+                        <button onclick="window.print()" class="bg-gray-800 text-white px-4 py-2 rounded text-xs font-semibold hover:bg-gray-700 shadow"><i class="fa-solid fa-print mr-1"></i> In Nhanh Tất Cả</button>
+                    </div>
 
-                        <div id="phieuThuContainer" class="space-y-8">
-                            <p class="text-gray-500 text-center py-6 text-sm">Chưa có dữ liệu phiếu thu cho kỳ này. Vui lòng import file Excel.</p>
-                        </div>
+                    <div id="phieuThuContainer" class="space-y-8">
+                        <p class="text-gray-500 text-center py-8 text-sm">Chưa có dữ liệu phiếu thu. Vui lòng import file Excel phía trên để bắt đầu.</p>
                     </div>
                 </div>
 
-                <!-- TAB 4: BÁO CÁO THU -->
-                <div id="baoCaoTab" class="tab-content space-y-6 hidden">
-                    <div class="bg-white p-6 rounded-xl shadow">
-                        <h3 class="text-lg font-semibold mb-4 text-indigo-800">Danh Sách Các Kỳ Thu (Nhấn để xem chi tiết)</h3>
-                        <div id="danhSachKyContainer" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
-                    </div>
+                <!-- TAB 4: BÁO CÁO THU HỌC PHÍ -->
+                <div id="baoCaoTab" class="tab-content hidden space-y-6">
+                    <div id="danhSachKyContainer" class="grid grid-cols-1 md:grid-cols-3 gap-6"></div>
 
-                    <div id="chiTietBaoCaoSec" class="space-y-6 hidden">
-                        <div class="bg-white p-6 rounded-xl shadow flex justify-between items-center">
-                            <div>
-                                <h3 id="bcKyTitle" class="text-xl font-bold text-indigo-900">Chi Tiết Kỳ Thu</h3>
-                                <p class="text-xs text-gray-500 mt-1">Quản lý trạng thái thu học phí và báo nợ</p>
+                    <div id="chiTietBaoCaoSec" class="hidden space-y-4">
+                        <div class="bg-white p-4 rounded-xl shadow-sm border flex justify-between items-center no-print">
+                            <div class="flex items-center space-x-4">
+                                <button onclick="dongChiTietBaoCao()" class="bg-gray-200 text-gray-800 px-3 py-1.5 rounded text-xs font-semibold hover:bg-gray-300 transition"><i class="fa-solid fa-arrow-left mr-1"></i> Quay lại danh sách kỳ</button>
+                                <h3 id="bcKyTitle" class="font-bold text-indigo-900 text-base">Báo Cáo Thu</h3>
                             </div>
-                            <button onclick="dongChiTietBaoCao()" class="bg-gray-500 hover:bg-gray-600 text-white px-4 py-2 rounded-lg text-sm transition"><i class="fa-solid fa-arrow-left mr-2"></i>Quay lại danh sách kỳ</button>
+                            <div class="flex items-center space-x-3">
+                                <select id="filterTrangThaiSelect" onchange="renderBaoCaoTable(activeBaoCaoKy)" class="border rounded px-3 py-1.5 text-xs bg-white font-medium text-indigo-900 outline-none">
+                                    <option value="ALL">-- Tất cả trạng thái --</option>
+                                    <option value="CHUA_NOP">Chưa nộp (0 đ)</option>
+                                    <option value="NOP_MOT_PHAN">Nộp một phần</option>
+                                    <option value="DA_NOP_DU">Đã thu đủ</option>
+                                </select>
+                                <div class="relative">
+                                    <input type="text" id="searchBaoCaoInput" oninput="renderBaoCaoTable(activeBaoCaoKy)" placeholder="Tìm học sinh trong báo cáo..." class="border rounded pl-8 pr-3 py-1.5 text-xs bg-white outline-none w-48">
+                                    <i class="fa-solid fa-search absolute left-2.5 top-2 text-gray-400 text-xs"></i>
+                                </div>
+                            </div>
                         </div>
 
                         <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                            <div class="bg-white p-5 rounded-xl shadow border-l-4 border-indigo-600">
-                                <p class="text-sm text-gray-500">Tổng Cần Thu</p>
-                                <h4 id="bcTongCanThu" class="text-2xl font-bold text-indigo-900 mt-1">0 đ</h4>
+                            <div class="bg-white p-4 rounded-xl border shadow-sm">
+                                <p class="text-xs text-gray-500 font-medium">Tổng Cần Thu</p>
+                                <p id="bcTongCanThu" class="text-xl font-bold text-indigo-900 mt-1">0 đ</p>
                             </div>
-                            <div class="bg-white p-5 rounded-xl shadow border-l-4 border-emerald-600">
-                                <p class="text-sm text-gray-500">Đã Đóng</p>
-                                <h4 id="bcDaDong" class="text-2xl font-bold text-emerald-600 mt-1">0 đ</h4>
+                            <div class="bg-white p-4 rounded-xl border shadow-sm">
+                                <p class="text-xs text-gray-500 font-medium">Tổng Đã Thu</p>
+                                <p id="bcDaDong" class="text-xl font-bold text-emerald-600 mt-1">0 đ</p>
                             </div>
-                            <div class="bg-white p-5 rounded-xl shadow border-l-4 border-red-600">
-                                <p class="text-sm text-gray-500">Còn Lại (Báo Nợ)</p>
-                                <h4 id="bcConLai" class="text-2xl font-bold text-red-600 mt-1">0 đ</h4>
+                            <div class="bg-white p-4 rounded-xl border shadow-sm">
+                                <p class="text-xs text-gray-500 font-medium">Tổng Còn Lợ (Chưa Thu)</p>
+                                <p id="bcConLai" class="text-xl font-bold text-red-600 mt-1">0 đ</p>
                             </div>
                         </div>
 
-                        <div class="bg-white p-6 rounded-xl shadow">
-                            <div class="flex flex-wrap justify-between items-center mb-4 gap-3">
-                                <h3 class="text-lg font-semibold text-indigo-800">Chi Tiết Công Nợ Học Sinh</h3>
-                                <div class="flex items-center gap-2">
-                                    <select id="filterTrangThaiSelect" onchange="renderBaoCaoTable(activeBaoCaoKy)" class="border rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-indigo-500 outline-none bg-white">
-                                        <option value="ALL">-- Tất cả trạng thái --</option>
-                                        <option value="CHUA_NOP">🔴 Chưa nộp tiền (0đ)</option>
-                                        <option value="NOP_MOT_PHAN">🟡 Nộp một phần</option>
-                                        <option value="DA_NOP_DU">🟢 Đã nộp đủ</option>
-                                    </select>
-                                    <div class="relative">
-                                        <span class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-gray-400">
-                                            <i class="fa-solid fa-search"></i>
-                                        </span>
-                                        <input type="text" id="searchBaoCaoInput" oninput="renderBaoCaoTable(activeBaoCaoKy)" placeholder="Tìm theo tên hoặc mã..." class="border rounded-lg pl-9 pr-3 py-1.5 text-sm focus:ring-2 focus:ring-indigo-500 outline-none w-64">
-                                    </div>
-                                </div>
-                            </div>
+                        <div class="bg-white rounded-xl shadow-sm border overflow-hidden">
                             <div class="overflow-x-auto">
-                                <table class="w-full border-collapse text-sm">
+                                <table class="w-full border-collapse text-xs md:text-sm">
                                     <thead>
-                                        <tr class="bg-indigo-50 text-indigo-900 text-left">
-                                            <th class="p-3 border">STT</th>
-                                            <th class="p-3 border">Họ Tên Trẻ</th>
-                                            <th class="p-3 border">Lớp / Hình Thức</th>
+                                        <tr class="bg-indigo-900 text-white text-left">
+                                            <th class="p-3 border w-12">STT</th>
+                                            <th class="p-3 border">Họ tên & Mã HS</th>
+                                            <th class="p-3 border w-24">Lớp</th>
                                             <th class="p-3 border text-right">Tổng Cần Thu</th>
                                             <th class="p-3 border text-right">Đã Đóng</th>
                                             <th class="p-3 border text-right">Còn Lại</th>
                                             <th class="p-3 border text-center">Trạng Thái</th>
-                                            <th class="p-3 border text-center">Nhập Đã Đóng</th>
-                                            <th class="p-3 border text-center">Thao Tác</th>
+                                            <th class="p-3 border text-center w-32">Cập Nhật Đã Đóng</th>
+                                            <th class="p-3 border text-center w-16">Xóa</th>
                                         </tr>
                                     </thead>
                                     <tbody id="baoCaoTableBody"></tbody>
@@ -254,56 +272,100 @@
                         </div>
                     </div>
                 </div>
-            </main>
+
+            </div>
+        </main>
+    </div>
+
+    <!-- MODAL CHỈNH SỬA NHANH HỌC SINH -->
+    <div id="editModal" class="fixed inset-0 bg-black/50 z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-5xl w-full max-h-[90vh] flex flex-col overflow-hidden">
+            <div class="p-4 bg-indigo-900 text-white flex justify-between items-center">
+                <h3 class="font-bold text-base"><i class="fa-solid fa-pen-to-square mr-2"></i> Chỉnh Sửa Nhanh Dữ Liệu Học Sinh Trong Kỳ</h3>
+                <button onclick="closeEditModal()" class="text-white hover:text-gray-200 text-lg font-bold px-2">&times;</button>
+            </div>
+            <div class="p-4 border-b bg-gray-50 flex justify-between items-center">
+                <input type="text" id="searchEditModalInput" oninput="renderEditModalTable()" placeholder="Lọc nhanh học sinh..." class="border rounded px-3 py-1 text-xs w-64 outline-none">
+                <span class="text-xs text-gray-500">Nhập số tiền hoặc số ngày chấm cơm, hệ thống tự động tính lại tổng thu. Bấm nút Lưu từng dòng để cập nhật.</span>
+            </div>
+            <div class="p-4 flex-1 overflow-y-auto">
+                <table class="w-full border-collapse text-xs">
+                    <thead>
+                        <tr class="bg-indigo-100 text-indigo-900 text-center font-bold">
+                            <th class="p-2 border">Mã HS</th>
+                            <th class="p-2 border">Họ Tên</th>
+                            <th class="p-2 border">Lớp</th>
+                            <th class="p-2 border">Tiền HP (VNĐ)</th>
+                            <th class="p-2 border">Giảm HP</th>
+                            <th class="p-2 border">Thu HP</th>
+                            <th class="p-2 border">Ngày Ăn</th>
+                            <th class="p-2 border">Tiền Ăn</th>
+                            <th class="p-2 border">Tổng Thu</th>
+                            <th class="p-2 border">Lưu</th>
+                        </tr>
+                    </thead>
+                    <tbody id="editModalTableBody"></tbody>
+                </table>
+            </div>
+            <div class="p-4 bg-gray-100 border-t text-right">
+                <button onclick="closeEditModal()" class="bg-indigo-600 text-white px-5 py-2 rounded text-xs font-semibold hover:bg-indigo-700 shadow">Hoàn Thành & Đóng</button>
+            </div>
         </div>
     </div>
 
-    <!-- MODAL SỬA THÔNG TIN CHI TIẾT HỌC SINH -->
-    <div id="editModal" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center hidden no-print">
-        <div class="bg-white rounded-xl shadow-2xl w-full max-w-5xl max-h-[90vh] flex flex-col overflow-hidden">
-            <div class="bg-indigo-900 text-white px-6 py-4 flex justify-between items-center">
-                <h3 class="font-bold text-lg">Bảng Chỉnh Sửa Nhanh Học Phí & Tiền Ăn (32,000đ/ngày)</h3>
-                <button onclick="closeEditModal()" class="text-white hover:text-gray-300 text-xl font-bold">&times;</button>
-            </div>
-            <div class="p-6 overflow-y-auto flex-1">
-                <div class="mb-4">
-                    <input type="text" id="searchEditModalInput" oninput="renderEditModalTable()" placeholder="Tìm học sinh để sửa nhanh..." class="w-full border rounded-lg px-4 py-2 text-sm outline-none focus:ring-2 focus:ring-indigo-500">
-                </div>
-                <div class="overflow-x-auto">
-                    <table class="w-full border-collapse text-xs">
-                        <thead>
-                            <tr class="bg-indigo-50 text-indigo-900 text-center">
-                                <th class="p-2 border">Mã HS</th>
-                                <th class="p-2 border text-left">Họ Tên</th>
-                                <th class="p-2 border">Lớp</th>
-                                <th class="p-2 border">Học Phí Gốc</th>
-                                <th class="p-2 border">Giảm HP</th>
-                                <th class="p-2 border bg-indigo-100">Thu Học Phí</th>
-                                <th class="p-2 border">Số Ngày Ăn</th>
-                                <th class="p-2 border bg-emerald-100">Tiền Ăn (32k)</th>
-                                <th class="p-2 border">Tổng Thu</th>
-                                <th class="p-2 border">Lưu</th>
-                            </tr>
-                        </thead>
-                        <tbody id="editModalTableBody"></tbody>
-                    </table>
-                </div>
-            </div>
-            <div class="bg-gray-50 px-6 py-3 flex justify-end">
-                <button onclick="closeEditModal()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2 rounded-lg text-sm font-medium">Hoàn Thành & Đóng</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- Script Xử Lý Logic Đầy Đủ -->
+    <!-- SCRIPT XỬ LÝ LOGIC ĐẦY ĐỦ TÍCH HỢP FIREBASE -->
     <script>
-        let nguoiLapList = JSON.parse(localStorage.getItem('nguoiLapList')) || [];
-        let nganHangInfo = JSON.parse(localStorage.getItem('nganHangInfo')) || { bin: "970418", account: "6320459459", owner: "TRAN VU LUC" };
-        let phieuThuData = JSON.parse(localStorage.getItem('phieuThuData')) || {}; 
+        // Tự động thiết lập tháng và năm hiện tại khi khởi chạy
+        const nowInit = new Date();
+        document.getElementById('kyThang').value = nowInit.getMonth() + 1;
+        document.getElementById('kyNam').value = nowInit.getFullYear();
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyBhT9dUFHJhmTA0WYTNJENQRCaTUSOCG2M",
+            authDomain: "than-dong.firebaseapp.com",
+            databaseURL: "https://than-dong-default-rtdb.europe-west1.firebasedatabase.app",
+            projectId: "than-dong",
+            storageBucket: "than-dong.firebasestorage.app",
+            messagingSenderId: "210244452173",
+            appId: "1:210244452173:web:2d4c80425aba6a8757c104",
+            measurementId: "G-39KNKF7T78"
+        };
+
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        let nguoiLapList = [];
+        let nganHangInfo = { bin: "970418", account: "6320459459", owner: "TRAN VU LUC" };
+        let phieuThuData = {}; 
         let activeBaoCaoKy = null;
 
         const fullDateString = new Date().toLocaleDateString('vi-VN', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
         document.getElementById('currentDateDisplay').innerText = fullDateString;
+
+        function initFirebaseSync() {
+            db.ref('nguoiLapList').on('value', (snapshot) => {
+                nguoiLapList = snapshot.val() || [];
+                renderNguoiLap();
+                updateSelects();
+            });
+
+            db.ref('nganHangInfo').on('value', (snapshot) => {
+                if(snapshot.val()) {
+                    nganHangInfo = snapshot.val();
+                    renderNganHangTab();
+                }
+            });
+
+            db.ref('phieuThuData').on('value', (snapshot) => {
+                phieuThuData = snapshot.val() || {};
+                const activeTab = document.querySelector('.tab-content:not(.hidden)').id;
+                if(activeTab === 'taoPhieuTab') refreshPhieuView();
+                if(activeTab === 'baoCaoTab') {
+                    if(activeBaoCaoKy) xemChiTietBaoCao(activeBaoCaoKy);
+                    else renderDanhSachKyBaoCao();
+                }
+            });
+        }
 
         function switchTab(tabId) {
             document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
@@ -320,30 +382,31 @@
             };
             document.getElementById('pageTitle').innerText = titles[tabId];
             if (tabId === 'taoPhieuTab') refreshPhieuView();
-            if (tabId === 'baoCaoTab') renderDanhSachKyBaoCao();
+            if (tabId === 'baoCaoTab') {
+                activeBaoCaoKy = null;
+                renderDanhSachKyBaoCao();
+            }
             if (tabId === 'nganHangTab') renderNganHangTab();
         }
 
-        // --- 1. NGƯỜI LẬP PHIẾU ---
         function addNguoiLap() {
             const name = document.getElementById('nlName').value.trim();
             const role = document.getElementById('nlRole').value.trim();
             if(!name || !role) return alert('Vui lòng nhập đầy đủ thông tin!');
             nguoiLapList.push({ name, role });
-            localStorage.setItem('nguoiLapList', JSON.stringify(nguoiLapList));
+            db.ref('nguoiLapList').set(nguoiLapList);
             document.getElementById('nlName').value = '';
             document.getElementById('nlRole').value = '';
-            renderNguoiLap();
-            updateSelects();
         }
+
         function deleteNguoiLap(index) {
             nguoiLapList.splice(index, 1);
-            localStorage.setItem('nguoiLapList', JSON.stringify(nguoiLapList));
-            renderNguoiLap();
-            updateSelects();
+            db.ref('nguoiLapList').set(nguoiLapList);
         }
+
         function renderNguoiLap() {
             const tbody = document.getElementById('nguoiLapTableBody');
+            if(!tbody) return;
             tbody.innerHTML = nguoiLapList.length ? '' : '<tr><td colspan="4" class="text-center p-4 text-gray-500">Chưa có người lập phiếu nào.</td></tr>';
             nguoiLapList.forEach((item, index) => {
                 tbody.innerHTML += `<tr>
@@ -355,7 +418,6 @@
             });
         }
 
-        // --- 2. TÀI KHOẢN VIETQR ---
         function saveNganHang() {
             const bin = document.getElementById('bankBin').value.trim();
             const account = document.getElementById('bankAccount').value.trim();
@@ -364,13 +426,14 @@
             if(!bin || !account || !owner) return alert('Vui lòng nhập đầy đủ Mã BIN, Số tài khoản và Tên chủ tài khoản!');
 
             nganHangInfo = { bin, account, owner };
-            localStorage.setItem('nganHangInfo', JSON.stringify(nganHangInfo));
-            renderNganHangTab();
+            db.ref('nganHangInfo').set(nganHangInfo);
             alert('Đã lưu thông tin tài khoản thành công!');
         }
 
         function renderNganHangTab() {
-            document.getElementById('bankBin').value = nganHangInfo.bin || '';
+            const binInput = document.getElementById('bankBin');
+            if(!binInput) return;
+            binInput.value = nganHangInfo.bin || '';
             document.getElementById('bankAccount').value = nganHangInfo.account || '';
             document.getElementById('bankOwner').value = nganHangInfo.owner || '';
 
@@ -386,10 +449,10 @@
 
         function updateSelects() {
             const nlSelect = document.getElementById('selectNguoiLap');
+            if(!nlSelect) return;
             nlSelect.innerHTML = nguoiLapList.map(item => `<option value="${item.name} - ${item.role}">${item.name} (${item.role})</option>`).join('');
         }
 
-        // --- 3. TẠO PHIẾU THU & IMPORT EXCEL ---
         function getCurrentKyKey() {
             const thang = document.getElementById('kyThang').value;
             const nam = document.getElementById('kyNam').value;
@@ -416,7 +479,7 @@
             if(!file) return;
             
             const defaultDonGiaHP = Number(document.getElementById('defaultDonGiaHP').value) || 50000;
-            const defaultDonGiaAn = 32000; // Cố định tiền ăn 32,000đ/ngày
+            const defaultDonGiaAn = 32000; 
 
             const reader = new FileReader();
             reader.onload = function(e) {
@@ -481,12 +544,10 @@
                     const r = rows[i];
                     if(!r) continue;
 
-                    // SỬA: Quét toàn bộ dòng để tìm cột có dữ liệu họ tên (tránh trường hợp lệch cột do file excel tuỳ biến)
                     let tenHS = '';
                     if (colName !== -1 && r[colName] !== undefined && String(r[colName]).trim() !== '') {
                         tenHS = String(r[colName]).trim();
                     } else {
-                        // Tự động tìm cột nào là chữ và không phải mã/sđt/ngày tháng
                         for (let c = 0; c < r.length; c++) {
                             let valStr = String(r[c] || '').trim();
                             if (valStr && c !== colMaHS && c !== colPhone && !valStr.includes('/') && isNaN(valStr)) {
@@ -495,7 +556,7 @@
                             }
                         }
                     }
-                    if(!tenHS) continue; // Nếu không tìm thấy tên thì bỏ qua dòng trống
+                    if(!tenHS) continue;
 
                     let maHS = colMaHS !== -1 && r[colMaHS] ? String(r[colMaHS]).trim() : `HS${startIdx}`;
                     let ngaySinh = colDOB !== -1 && r[colDOB] ? String(r[colDOB]) : '';
@@ -519,7 +580,7 @@
 
                     let soNgayTinhPhi = soNgayChamCom > 0 ? soNgayChamCom : 22;
                     let tienHP = soNgayTinhPhi * defaultDonGiaHP;
-                    let tienAn = soNgayChamCom * defaultDonGiaAn; // Tính theo đơn giá 32,000đ
+                    let tienAn = soNgayChamCom * defaultDonGiaAn; 
                     let giamHocPhi = 0;
                     
                     if(maGiam.toUpperCase().includes('MG01') || maGiam.toUpperCase().includes('100K')) giamHocPhi = 100000;
@@ -553,16 +614,17 @@
                 }
 
                 phieuThuData[kyKey] = studentList;
-                localStorage.setItem('phieuThuData', JSON.stringify(phieuThuData));
-                refreshPhieuView();
-                alert(`Import thành công cho kỳ ${kyKey}! Tiền ăn được tính theo đơn giá 32,000đ/ngày cho ${studentList.length} học sinh.`);
+                db.ref('phieuThuData').set(phieuThuData);
+                alert(`Import thành công cho kỳ ${kyKey}! Dữ liệu đã được lưu lên Firebase.`);
             };
             reader.readAsArrayBuffer(file);
         }
 
         function refreshPhieuView() {
             const kyKey = getCurrentKyKey();
-            document.getElementById('taoPhieuTitle').innerText = `Danh Sách Phiếu Thu - ${kyKey}`;
+            const titleEl = document.getElementById('taoPhieuTitle');
+            if(!titleEl) return;
+            titleEl.innerText = `Danh Sách Phiếu Thu - ${kyKey}`;
             
             const list = phieuThuData[kyKey] || [];
             const classes = [...new Set(list.map(s => s.lop))];
@@ -601,22 +663,19 @@
         function deleteCurrentKy() {
             const kyKey = getCurrentKyKey();
             if(!phieuThuData[kyKey] || phieuThuData[kyKey].length === 0) return alert('Không có dữ liệu kỳ này để xóa!');
-            if(confirm(`Bạn có chắc chắn muốn XÓA TOÀN BỘ dữ liệu của kỳ "${kyKey}" không?`)) {
+            if(confirm(`Bạn có chắc chắn muốn XÓA TOÀN BỘ dữ liệu của kỳ "${kyKey}" trên hệ thống chung không?`)) {
                 delete phieuThuData[kyKey];
-                localStorage.setItem('phieuThuData', JSON.stringify(phieuThuData));
-                refreshPhieuView();
+                db.ref('phieuThuData').set(phieuThuData);
             }
         }
 
         function deleteStudent(kyKey, index) {
             if(confirm(`Bạn có muốn xóa học sinh này khỏi kỳ này không?`)) {
                 phieuThuData[kyKey].splice(index, 1);
-                localStorage.setItem('phieuThuData', JSON.stringify(phieuThuData));
-                refreshPhieuView();
+                db.ref('phieuThuData').set(phieuThuData);
             }
         }
 
-        // --- TÍNH NĂNG CHỈNH SỬA NHANH TOÀN BỘ DANH SÁCH THEO YÊU CẦU ---
         function openEditAllModal() {
             const kyKey = getCurrentKyKey();
             if(!phieuThuData[kyKey] || phieuThuData[kyKey].length === 0) return alert('Chưa có dữ liệu học sinh trong kỳ này!');
@@ -667,7 +726,7 @@
             const soNgayChamCom = Number(document.getElementById(`edit-soNgayChamCom-${index}`).value) || 0;
 
             const thuHocPhi = tienHP - giamHocPhi;
-            const thuTienAn = soNgayChamCom * 32000; // Tiền ăn = số ngày chấm cơm nhân 32,000đ
+            const thuTienAn = soNgayChamCom * 32000;
             const tongThu = thuHocPhi + thuTienAn;
 
             document.getElementById(`edit-thuHocPhi-${index}`).value = thuHocPhi.toLocaleString();
@@ -688,7 +747,7 @@
             st.thuTienAn = st.tienAn;
             st.tongThu = st.thuHocPhi + st.thuTienAn;
 
-            localStorage.setItem('phieuThuData', JSON.stringify(phieuThuData));
+            db.ref('phieuThuData').set(phieuThuData);
             alert(`Đã lưu thành công cho học sinh: ${st.ten}`);
             renderEditModalTable();
         }
@@ -709,6 +768,7 @@
 
         async function renderPhieuThu(kyKey) {
             const container = document.getElementById('phieuThuContainer');
+            if(!container) return;
             const selectedClass = document.getElementById('filterClassSelect').value;
             const keyword = document.getElementById('searchInput') ? document.getElementById('searchInput').value.toLowerCase().trim() : '';
             const list = phieuThuData[kyKey] || [];
@@ -731,9 +791,8 @@
 
             container.innerHTML = '<p class="text-indigo-600 text-center py-4 font-semibold text-sm"><i class="fa-solid fa-spinner fa-spin mr-2"></i>Đang tải dữ liệu mã QR cho học sinh...</p>';
 
-            // Tách lấy tháng và năm từ kyKey (Ví dụ: "Tháng 07/2026")
             const parts = kyKey.replace('Tháng ', '').split('/');
-            const monthNum = parseInt(parts[0]) - 1; // Tháng trong JS tính từ 0-11
+            const monthNum = parseInt(parts[0]) - 1;
             const yearNum = parseInt(parts[1]);
 
             let html = '';
@@ -755,7 +814,8 @@
                         let dayNames = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
                         let thuStr = dayNames[dateObj.getDay()];
 
-                        diemDanhHtml += `<div class="border p-1 ${val > 0 ? 'bg-indigo-50 font-bold text-indigo-900' : 'text-gray-300'}"><span class="block text-[10px] text-indigo-700 font-semibold">${thuStr}</span><span class="block text-[10px] text-gray-500">${ngayTrongThang}</span>${val}</div>`;
+                        // Gộp Thứ và Ngày trên cùng một hàng (VD: T4 - 1)
+                        diemDanhHtml += `<div class="border p-1 ${val > 0 ? 'bg-indigo-50 font-bold text-indigo-900' : 'text-gray-300'}"><span class="block text-[10px] text-indigo-700 font-semibold">${thuStr} - ${ngayTrongThang}</span><span class="block text-[10px] text-gray-500">${val}</span></div>`;
                     });
                 } else {
                     diemDanhHtml += '<div class="col-span-11 text-gray-400">Không có dữ liệu điểm danh chi tiết</div>';
@@ -788,7 +848,7 @@
                     </div>
 
                     <div class="mb-3">
-                        <p class="font-semibold text-indigo-900 mb-1 text-xs">Danh sách điểm danh theo ngày (Thứ & Ngày):</p>
+                        <p class="font-semibold text-indigo-900 mb-1 text-xs">Danh sách điểm danh theo ngày (Thứ - Ngày):</p>
                         ${diemDanhHtml}
                     </div>
 
@@ -835,7 +895,6 @@
 
                     <div class="mb-3"><p><strong>Ghi chú:</strong> ${st.ghiChu || 'Không có'}</p></div>
 
-                    <!-- Khu vực QR code kích thước lớn -->
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4 border-t pt-3 items-center bg-indigo-50/50 p-4 rounded-xl">
                         <div>
                             <h4 class="font-bold text-indigo-900 mb-1 text-sm">THÔNG TIN THANH TOÁN CHUYỂN KHOẢN</h4>
@@ -845,7 +904,7 @@
                             <p class="text-red-600 font-semibold mt-1 text-xs">* Quét mã QR bên cạnh, hệ thống ngân hàng tự động điền số tiền và nội dung.</p>
                         </div>
                         <div class="text-center flex flex-col items-center">
-                            <img src="${qrBase64}" alt="Mã QR" class="w-56 h-56 md:w-64 md:h-64 border-2 border-indigo-300 rounded-xl shadow-lg object-contain bg-white p-2">
+                            <img src="${qrBase64}" alt="Mã QR" class="w-48 h-48 md:w-56 md:h-56 border-2 border-indigo-300 rounded-xl shadow-lg object-contain bg-white p-2">
                             <p class="text-xs text-indigo-900 font-bold mt-2">Nội dung CK: ${qrContent}</p>
                         </div>
                     </div>
@@ -883,7 +942,8 @@
                 filename: `PhieuThu_${phieuThuData[kyKey][index].maHS}_${phieuThuData[kyKey][index].ten.replace(/\s+/g, '_')}.pdf`,
                 image: { type: 'jpeg', quality: 0.98 },
                 html2canvas: { scale: 2, useCORS: true, logging: false },
-                jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+                jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+                pagebreak: { mode: ['css', 'legacy'] }
             };
             html2pdf().from(clone).set(opt).save();
         }
@@ -906,7 +966,7 @@
 
             const tempDiv = document.createElement('div');
             tempDiv.style.background = '#ffffff';
-            tempDiv.style.padding = '15px';
+            tempDiv.style.padding = '10px';
 
             const nguoiLap = document.getElementById('selectNguoiLap').value || 'Chưa phân công';
             const bin = nganHangInfo.bin || '970418';
@@ -923,7 +983,7 @@
                 const qrBase64 = await getBase64ImageFromUrl(qrUrl);
                 await new Promise(r => setTimeout(r, 30));
 
-                let diemDanhHtml = '<div style="display: grid; grid-template-columns: repeat(11, 1fr); gap: 2px; text-align: center; font-size: 10px; background: white; padding: 5px; border: 1px solid #ddd; margin-bottom: 10px;">';
+                let diemDanhHtml = '<div style="display: grid; grid-template-columns: repeat(11, 1fr); gap: 2px; text-align: center; font-size: 10px; background: white; padding: 4px; border: 1px solid #ddd; margin-bottom: 8px;">';
                 if(st.danhSachDiemDanh) {
                     st.danhSachDiemDanh.forEach((val, dIdx) => {
                         let ngayTrongThang = dIdx + 1;
@@ -931,25 +991,26 @@
                         let dayNames = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
                         let thuStr = dayNames[dateObj.getDay()];
 
-                        diemDanhHtml += `<div style="border: 1px solid #eee; padding: 2px; ${val > 0 ? 'background: #e0e7ff; font-weight: bold; color: #312e81;' : 'color: #ccc;'}"><span style="display: block; font-size: 8px; color: #4f46e5; font-weight: bold;">${thuStr}</span><span style="display: block; font-size: 8px; color: #888;">${ngayTrongThang}</span>${val}</div>`;
+                        // Gộp Thứ và Ngày trên cùng một hàng cho PDF hàng loạt
+                        diemDanhHtml += `<div style="border: 1px solid #eee; padding: 2px; ${val > 0 ? 'background: #e0e7ff; font-weight: bold; color: #312e81;' : 'color: #ccc;'}"><span style="display: block; font-size: 8px; color: #4f46e5; font-weight: bold;">${thuStr} - ${ngayTrongThang}</span><span style="display: block; font-size: 8px; color: #888;">${val}</span></div>`;
                     });
                 }
                 diemDanhHtml += '</div>';
 
                 tempDiv.innerHTML += `
-                <div style="background: white; border: 2px dashed #c7d2fe; padding: 20px; border-radius: 12px; margin-bottom: 20px; page-break-after: always; font-size: 12px;">
-                    <div style="display: flex; justify-content: space-between; border-bottom: 1px solid #e5e7eb; padding-bottom: 10px; margin-bottom: 10px;">
+                <div class="page-break" style="background: white; border: 2px dashed #c7d2fe; padding: 15px; border-radius: 12px; margin-bottom: 20px; font-size: 11px; box-sizing: border-box;">
+                    <div style="display: flex; justify-content: space-between; border-bottom: 1px solid #e5e7eb; padding-bottom: 8px; margin-bottom: 8px;">
                         <div>
-                            <h3 style="font-weight: bold; color: #312e81; font-size: 14px; margin: 0;">CÔNG TY TNHH TNL M'DRAK</h3>
-                            <h4 style="font-weight: bold; color: #dc2626; font-size: 16px; margin: 0;">MẦM NON THẦN ĐỒNG SIÊU NHÍ</h4>
+                            <h3 style="font-weight: bold; color: #312e81; font-size: 13px; margin: 0;">CÔNG TY TNHH TNL M'DRAK</h3>
+                            <h4 style="font-weight: bold; color: #dc2626; font-size: 14px; margin: 0;">MẦM NON THẦN ĐỒNG SIÊU NHÍ</h4>
                         </div>
                         <div style="text-align: right;">
                             <p style="font-weight: 600; color: #4b5563; margin: 0;">Mã hóa đơn: <span style="color: #4f46e5;">${st.maHoaDon}</span></p>
-                            <p style="font-size: 11px; color: #6b7280; margin: 2px 0 0 0;">Ngày lập: <strong style="color: #312e81;">${fullDateString}</strong> | Kỳ: ${kyKey}</p>
+                            <p style="font-size: 10px; color: #6b7280; margin: 2px 0 0 0;">Ngày lập: <strong style="color: #312e81;">${fullDateString}</strong> | Kỳ: ${kyKey}</p>
                         </div>
                     </div>
-                    <h2 style="text-align: center; font-weight: bold; font-size: 16px; color: #312e81; margin: 10px 0; text-transform: uppercase;">PHIẾU THU HỌC PHÍ & ĂN UỐNG</h2>
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; background: #f9fafb; padding: 10px; border-radius: 6px;">
+                    <h2 style="text-align: center; font-weight: bold; font-size: 14px; color: #312e81; margin: 6px 0; text-transform: uppercase;">PHIẾU THU HỌC PHÍ & ĂN UỐNG</h2>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; background: #f9fafb; padding: 8px; border-radius: 6px;">
                         <div><strong>Mã học sinh:</strong> <span style="color: #4f46e5; font-weight: bold;">${st.maHS}</span></div>
                         <div><strong>Họ và tên trẻ:</strong> <span style="font-weight: bold;">${st.ten}</span></div>
                         <div><strong>Ngày sinh:</strong> ${st.ngaySinh}</div>
@@ -957,67 +1018,67 @@
                         <div><strong>Phụ huynh:</strong> ${st.phuHuynh || ''}</div>
                         <div><strong>Điện thoại:</strong> ${st.dienThoai || ''}</div>
                     </div>
-                    <div style="margin-bottom: 10px;">
-                        <strong style="color: #312e81; font-size: 11px;">Điểm danh theo ngày (Thứ & Ngày):</strong>
+                    <div style="margin-bottom: 8px;">
+                        <strong style="color: #312e81; font-size: 10px;">Điểm danh theo ngày (Thứ - Ngày):</strong>
                         ${diemDanhHtml}
                     </div>
-                    <table style="width: 100%; border-collapse: collapse; margin-bottom: 10px;">
+                    <table style="width: 100%; border-collapse: collapse; margin-bottom: 8px;">
                         <thead>
                             <tr style="background: #312e81; color: white;">
-                                <th style="padding: 6px; border: 1px solid #ddd; text-align: left;">Nội dung thu</th>
-                                <th style="padding: 6px; border: 1px solid #ddd; text-align: center;">Số lượng</th>
-                                <th style="padding: 6px; border: 1px solid #ddd; text-align: right;">Thành tiền (VNĐ)</th>
+                                <th style="padding: 4px; border: 1px solid #ddd; text-align: left;">Nội dung thu</th>
+                                <th style="padding: 4px; border: 1px solid #ddd; text-align: center;">Số lượng</th>
+                                <th style="padding: 4px; border: 1px solid #ddd; text-align: right;">Thành tiền (VNĐ)</th>
                             </tr>
                         </thead>
                         <tbody>
                             <tr>
-                                <td style="padding: 5px; border: 1px solid #ddd;">Học phí</td>
-                                <td style="padding: 5px; border: 1px solid #ddd; text-align: center;">${st.soNgayTinhPhi} ngày</td>
-                                <td style="padding: 5px; border: 1px solid #ddd; text-align: right;">${st.tienHP.toLocaleString()} đ</td>
+                                <td style="padding: 4px; border: 1px solid #ddd;">Học phí</td>
+                                <td style="padding: 4px; border: 1px solid #ddd; text-align: center;">${st.soNgayTinhPhi} ngày</td>
+                                <td style="padding: 4px; border: 1px solid #ddd; text-align: right;">${st.tienHP.toLocaleString()} đ</td>
                             </tr>
                             <tr>
-                                <td style="padding: 5px; border: 1px solid #ddd;">Tiền ăn (32,000đ / ngày chấm cơm)</td>
-                                <td style="padding: 5px; border: 1px solid #ddd; text-align: center;">${st.soNgayChamCom} ngày</td>
-                                <td style="padding: 5px; border: 1px solid #ddd; text-align: right;">${st.tienAn.toLocaleString()} đ</td>
+                                <td style="padding: 4px; border: 1px solid #ddd;">Tiền ăn (32,000đ / ngày chấm cơm)</td>
+                                <td style="padding: 4px; border: 1px solid #ddd; text-align: center;">${st.soNgayChamCom} ngày</td>
+                                <td style="padding: 4px; border: 1px solid #ddd; text-align: right;">${st.tienAn.toLocaleString()} đ</td>
                             </tr>
                             <tr>
-                                <td style="padding: 5px; border: 1px solid #ddd;">Giảm học phí (${st.maGiam || 'Không'})</td>
-                                <td style="padding: 5px; border: 1px solid #ddd; text-align: center;">-</td>
-                                <td style="padding: 5px; border: 1px solid #ddd; text-align: right; color: #dc2626;">-${st.giamHocPhi.toLocaleString()} đ</td>
+                                <td style="padding: 4px; border: 1px solid #ddd;">Giảm học phí (${st.maGiam || 'Không'})</td>
+                                <td style="padding: 4px; border: 1px solid #ddd; text-align: center;">-</td>
+                                <td style="padding: 4px; border: 1px solid #ddd; text-align: right; color: #dc2626;">-${st.giamHocPhi.toLocaleString()} đ</td>
                             </tr>
                             <tr>
-                                <td style="padding: 5px; border: 1px solid #ddd; font-weight: bold;">Thu học phí (HP - Giảm)</td>
-                                <td style="padding: 5px; border: 1px solid #ddd; text-align: center;">-</td>
-                                <td style="padding: 5px; border: 1px solid #ddd; text-align: right; font-weight: bold;">${st.thuHocPhi.toLocaleString()} đ</td>
+                                <td style="padding: 4px; border: 1px solid #ddd; font-weight: bold;">Thu học phí (HP - Giảm)</td>
+                                <td style="padding: 4px; border: 1px solid #ddd; text-align: center;">-</td>
+                                <td style="padding: 4px; border: 1px solid #ddd; text-align: right; font-weight: bold;">${st.thuHocPhi.toLocaleString()} đ</td>
                             </tr>
                             <tr>
-                                <td style="padding: 5px; border: 1px solid #ddd; font-weight: bold;">Thu tiền ăn</td>
-                                <td style="padding: 5px; border: 1px solid #ddd; text-align: center;">-</td>
-                                <td style="padding: 5px; border: 1px solid #ddd; text-align: right; font-weight: bold;">${st.thuTienAn.toLocaleString()} đ</td>
+                                <td style="padding: 4px; border: 1px solid #ddd; font-weight: bold;">Thu tiền ăn</td>
+                                <td style="padding: 4px; border: 1px solid #ddd; text-align: center;">-</td>
+                                <td style="padding: 4px; border: 1px solid #ddd; text-align: right; font-weight: bold;">${st.thuTienAn.toLocaleString()} đ</td>
                             </tr>
-                            <tr style="font-weight: bold; background: #e0e7ff; font-size: 13px;">
-                                <td colspan="2" style="padding: 6px; border: 1px solid #ddd; text-align: right;">TỔNG THU:</td>
-                                <td style="padding: 6px; border: 1px solid #ddd; text-align: right; color: #312e81;">${st.tongThu.toLocaleString()} đ</td>
+                            <tr style="font-weight: bold; background: #e0e7ff; font-size: 12px;">
+                                <td colspan="2" style="padding: 5px; border: 1px solid #ddd; text-align: right;">TỔNG THU:</td>
+                                <td style="padding: 5px; border: 1px solid #ddd; text-align: right; color: #312e81;">${st.tongThu.toLocaleString()} đ</td>
                             </tr>
                         </tbody>
                     </table>
-                    <div style="margin-bottom: 10px;"><strong>Ghi chú:</strong> ${st.ghiChu || 'Không có'}</div>
+                    <div style="margin-bottom: 8px;"><strong>Ghi chú:</strong> ${st.ghiChu || 'Không có'}</div>
                     
-                    <div style="display: flex; justify-content: space-between; border-top: 1px solid #e5e7eb; padding-top: 10px; align-items: center; background: #f8fafc; padding: 12px; border-radius: 8px;">
-                        <div style="font-size: 11px;">
+                    <div style="display: flex; justify-content: space-between; border-top: 1px solid #e5e7eb; padding-top: 8px; align-items: center; background: #f8fafc; padding: 8px; border-radius: 8px;">
+                        <div style="font-size: 10px;">
                             <p style="margin: 0; font-weight: bold; color: #312e81;">THANH TOÁN CHUYỂN KHOẢN</p>
                             <p style="margin: 2px 0;">Ngân hàng: <strong>BIDV</strong></p>
                             <p style="margin: 2px 0;">STK: <strong>${account}</strong></p>
                             <p style="margin: 2px 0;">Chủ TK: <strong>${owner}</strong></p>
                         </div>
                         <div style="text-align: center;">
-                            <img src="${qrBase64}" alt="QR" style="width: 170px; height: 170px; border: 2px solid #a5b4fc; border-radius: 10px; object-fit: contain; background: white; padding: 4px;">
-                            <p style="font-size: 9px; color: #312e81; font-weight: bold; margin: 3px 0 0 0;">Nội dung: ${qrContent}</p>
+                            <img src="${qrBase64}" alt="QR" style="width: 140px; height: 140px; border: 2px solid #a5b4fc; border-radius: 8px; object-fit: contain; background: white; padding: 4px;">
+                            <p style="font-size: 8px; color: #312e81; font-weight: bold; margin: 2px 0 0 0;">Nội dung: ${qrContent}</p>
                         </div>
                     </div>
-                    <div style="display: flex; justify-content: space-between; margin-top: 15px; padding-top: 10px; border-top: 1px solid #eee;">
-                        <div style="text-align: center;"><p style="font-weight: bold; margin:0;">Ý kiến phụ huynh</p><p style="font-size: 10px; color: #888; margin:0;">(Ký, ghi rõ họ tên)</p></div>
-                        <div style="text-align: center;"><p style="font-weight: bold; margin:0;">Người lập phiếu</p><p style="font-size: 10px; color: #888; margin:0;">${nguoiLap}</p></div>
+                    <div style="display: flex; justify-content: space-between; margin-top: 10px; padding-top: 8px; border-top: 1px solid #eee;">
+                        <div style="text-align: center;"><p style="font-weight: bold; margin:0; font-size: 10px;">Ý kiến phụ huynh</p><p style="font-size: 9px; color: #888; margin:0;">(Ký, ghi rõ họ tên)</p></div>
+                        <div style="text-align: center;"><p style="font-weight: bold; margin:0; font-size: 10px;">Người lập phiếu</p><p style="font-size: 9px; color: #888; margin:0;">${nguoiLap}</p></div>
                     </div>
                 </div>`;
             }
@@ -1027,14 +1088,15 @@
                 filename: `PhieuThu_TatCa_${kyKey.replace(/[\/\s]/g, '_')}.pdf`,
                 image: { type: 'jpeg', quality: 0.98 },
                 html2canvas: { scale: 2, useCORS: true, logging: false },
-                jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+                jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+                pagebreak: { mode: ['css', 'legacy'] }
             };
             html2pdf().from(tempDiv).set(opt).save();
         }
 
-        // --- 4. BÁO CÁO THU ---
         function renderDanhSachKyBaoCao() {
             const container = document.getElementById('danhSachKyContainer');
+            if(!container) return;
             const keys = Object.keys(phieuThuData);
 
             document.getElementById('chiTietBaoCaoSec').classList.add('hidden');
@@ -1074,7 +1136,6 @@
             document.getElementById('danhSachKyContainer').parentElement.classList.add('hidden');
             document.getElementById('chiTietBaoCaoSec').classList.remove('hidden');
             document.getElementById('bcKyTitle').innerText = `Báo Cáo Thu - ${kyKey}`;
-            document.getElementById('searchBaoCaoInput').value = ''; 
             renderBaoCaoTable(kyKey);
         }
 
@@ -1086,6 +1147,7 @@
         function renderBaoCaoTable(kyKey) {
             const list = phieuThuData[kyKey] || [];
             const tbody = document.getElementById('baoCaoTableBody');
+            if(!tbody) return;
             const keyword = document.getElementById('searchBaoCaoInput') ? document.getElementById('searchBaoCaoInput').value.toLowerCase().trim() : '';
             
             const filterTrangThaiSelect = document.getElementById('filterTrangThaiSelect');
@@ -1162,23 +1224,17 @@
         function updateDaDong(kyKey, idx, value) {
             const amount = Number(value) || 0;
             phieuThuData[kyKey][idx].daDong = amount;
-            localStorage.setItem('physsData') // local storage save
-            localStorage.setItem('phieuThuData', JSON.stringify(phieuThuData));
-            renderBaoCaoTable(kyKey);
+            db.ref('phieuThuData').set(phieuThuData);
         }
 
         function deleteStudentFromBaoCao(kyKey, idx) {
             if(confirm(`Bạn có muốn xóa học sinh này khỏi báo cáo kỳ ${kyKey} không?`)) {
                 phieuThuData[kyKey].splice(idx, 1);
-                localStorage.setItem('phieuThuData', JSON.stringify(phieuThuData));
-                renderBaoCaoTable(kyKey);
+                db.ref('phieuThuData').set(phieuThuData);
             }
         }
 
-        // Khởi chạy mặc định khi load trang
-        renderNguoiLap();
-        renderNganHangTab();
-        updateSelects();
+        initFirebaseSync();
     </script>
 </body>
 </html>
